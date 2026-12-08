@@ -93,3 +93,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Ký JWT trực tiếp bỏ qua chi phí hash `argon2` của bước login để đo đúng khả năng chịu tải và tính đúng đắn của luồng giữ ghế; dùng HTTP keep-alive pool tránh cạn ephemeral port / SYN backlog trên Windows loopback.
 - **Đánh đổi:** Chạy in-process trên 1 máy local nên số liệu throughput/latency phản ánh môi trường dev (Docker Postgres + Redis trên cùng máy), không phải benchmark production phân tán.
 - **Cách kiểm chứng:** `npm run loadtest` chạy 3 lần liên tiếp: Kịch bản A luôn đúng 1×201 & 499×409 (~334–341 req/s), Kịch bản B 2000 request luôn có 0 ghế trùng và `activeSeatCount === activeBookingSeatCount` (100/100); `npm run check` pass toàn bộ.
+
+### T15 — Dockerfile, compose full, CI
+- **Quyết định:** Tạo multi-stage `apps/api/Dockerfile` (chạy user `node`, `docker-entrypoint.sh` chạy `prisma migrate deploy` khi `RUN_MIGRATIONS=true`) và `apps/web/Dockerfile` (build Vite static + Nginx proxy `/api/` và `/socket.io/` tới `api:3002`); gom `api`, `worker`, `web` vào `profiles: ['full']` trong `docker-compose.yml`.
+- **Lý do:** Tách `profiles: ['full']` giúp developer chạy `npm run infra:up` chỉ bật Postgres + Redis khi dev local, nhưng vẫn có thể dựng toàn bộ stack bằng `docker compose --profile full up --build`.
+- **Đánh đổi:** `worker` dùng chung image với `api` (chỉ đổi `command` và đặt `RUN_MIGRATIONS=false`) để giảm thời gian build và kích thước lưu trữ.
+- **Cách kiểm chứng:** `npm run build -w apps/web` build thành công `dist/`; `npm run check` (41/41 API tests + 8/8 Web tests) pass toàn bộ; `.github/workflows/ci.yml` cấu hình đầy đủ services `postgres` + `redis`, `npm ci`, `npm run check`, build web và build Docker image API.

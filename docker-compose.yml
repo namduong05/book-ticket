@@ -28,6 +28,58 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  api:
+    profiles: ['full']
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3002
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql://ticketrush:ticketrush@postgres:5432/ticketrush
+      REDIS_URL: redis://redis:6379/0
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-min-32-chars-change-me-min-32}
+      JWT_ACCESS_TTL: 15m
+      REFRESH_TTL_DAYS: 7
+      HOLD_TTL_SECONDS: 300
+      MAX_SEATS_PER_BOOKING: 6
+      CORS_ORIGIN: http://localhost:5175
+      RUN_MIGRATIONS: 'true'
+    ports:
+      - '3002:3002'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  worker:
+    profiles: ['full']
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ['node', 'apps/api/src/worker.js']
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql://ticketrush:ticketrush@postgres:5432/ticketrush
+      REDIS_URL: redis://redis:6379/0
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-min-32-chars-change-me-min-32}
+      RUN_MIGRATIONS: 'false'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  web:
+    profiles: ['full']
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - '5175:80'
+    depends_on:
+      - api
 volumes:
   pgdata:
   redisdata:
