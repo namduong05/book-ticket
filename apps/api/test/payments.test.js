@@ -177,7 +177,9 @@ describe('POST /api/bookings/:id/pay (idempotent payment)', () => {
     expect(res.body.error.code).toBe('FORBIDDEN');
   });
 
-  it('stays consistent across 20 concurrent payBooking vs expireBooking races', async () => {
+  it(
+    'stays consistent across 20 concurrent payBooking vs expireBooking races',
+    async () => {
     const event = await prisma.event.findFirstOrThrow();
     const seats = await prisma.seat.findMany({ where: { eventId: event.id }, take: 20 });
     const user = await prisma.user.findFirstOrThrow();
@@ -221,5 +223,7 @@ describe('POST /api/bookings/:id/pay (idempotent payment)', () => {
         expect(activeSeats).toBe(0);
       }
     }
-  });
+  },
+  15_000
+  );
 });

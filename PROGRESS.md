@@ -11,7 +11,7 @@
 - [x] T08 Thanh toán idempotent [MUST]
 - [x] T09 Huỷ booking và booking của tôi [MUST]
 - [x] T10 Realtime Socket.IO + Redis adapter [MUST]
-- [ ] T11 Frontend bootstrap + Auth UI [MUST]
+- [x] T11 Frontend bootstrap + Auth UI [MUST]
 - [ ] T12 Frontend: danh sách sự kiện + sơ đồ ghế realtime [MUST]
 - [ ] T13 Frontend: checkout + booking của tôi [MUST]
 - [ ] T14 Load test chứng minh không bán trùng [MUST]

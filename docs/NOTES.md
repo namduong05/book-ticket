@@ -69,3 +69,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** `@socket.io/redis-emitter` cho phép worker hết hạn (chạy ở process riêng) phát `seats:update` tới đúng room `event:{eventId}` qua Redis mà không cần gắn Socket.IO server vào worker; đồng thời Redis adapter giúp nhiều instance API đồng bộ broadcast cho mọi client.
 - **Đánh đổi:** Cần đóng cả `io`, `pubClient`, và `subClient` khi graceful shutdown để tránh treo tiến trình.
 - **Cách kiểm chứng:** `npm run check` (41/41 tests pass, gồm `test/realtime.test.js`: client nhận `HELD` / `SOLD` / `AVAILABLE` đúng room, client ở event khác không nhận, và 2 instance Socket.IO khác cổng giao tiếp qua Redis adapter).
+
+### T11 — Frontend bootstrap + Auth UI
+- **Quyết định:** Giữ `accessToken` trong memory (`apps/web/src/lib/api.js`), không lưu `localStorage`; khi gặp `401` tự động gọi `POST /api/auth/refresh` (dedupe bằng `refreshPromise`) và retry đúng 1 lần (`_retried: true`).
+- **Lý do:** Giữ access token trong memory tránh bị đánh cắp qua XSS; `refresh_token` nằm trong cookie `httpOnly` nên vẫn khôi phục phiên khi F5 trang (`AuthProvider` gọi `/api/auth/refresh` lúc mount).
+- **Đánh đổi:** Nếu người dùng mở nhiều tab, mỗi tab tự giữ access token riêng trong memory và cùng dùng chung cookie `refresh_token` (rotation ở backend vẫn đảm bảo an toàn).
+- **Cách kiểm chứng:** `npm run check` (41/41 API tests + 3/3 Web tests pass: `ProtectedRoute` chuyển hướng `/login` khi chưa đăng nhập, `apiFetch` tự refresh khi 401 và chỉ retry tối đa 1 lần).

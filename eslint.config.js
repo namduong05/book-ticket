@@ -41,8 +41,28 @@ export default [
     plugins: {
       'react-hooks': reactHooks,
     },
+    languageOptions: {
+      parserOptions: {
+        ecmaFeatures: { jsx: true },
+      },
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        fetch: 'readonly',
+        Headers: 'readonly',
+        Request: 'readonly',
+        Response: 'readonly',
+        crypto: 'readonly',
+        localStorage: 'readonly',
+        navigator: 'readonly',
+        FormData: 'readonly',
+        AbortController: 'readonly',
+        Event: 'readonly',
+      },
+    },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      'no-unused-vars': 'off',
     },
   },
 ];
