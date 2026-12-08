@@ -105,3 +105,49 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Rate limit theo `userId` sau `requireAuth` ngăn một tài khoản spam giữ chỗ hàng loạt; `helmet()` bổ sung các header bảo mật mặc định (`X-Content-Type-Options: nosniff`, `X-Frame-Options`, v.v.).
 - **Đánh đổi:** Swagger UI tại `/docs` tải asset từ CDN `unpkg.com` để không phải bundle thêm package nặng vào `apps/api`.
 - **Cách kiểm chứng:** `npm run check` (44/44 API tests + 8/8 Web tests pass, gồm `test/hardening.test.js`: kiểm tra header `helmet`, `/docs` & `/docs/openapi.json` trả 200, và rate limit `POST /api/bookings` trả 429 + `Retry-After`).
+
+### T17 — Tổng kết & Trả lời 13 câu hỏi phỏng vấn
+
+1. **Vì sao cần cả Redis hold lẫn partial unique index? Bỏ một trong hai thì chuyện gì xảy ra?**
+   - Redis hold (`seat-hold.service.js`) là lớp chặn nhanh: loại bỏ phần lớn request trùng trước khi chạm Postgres. Nếu bỏ Redis, hàng nghìn request đồng thời sẽ đập thẳng vào DB lock gây nghẽn.
+   - Partial unique index `booking_seat_active_unique` (`migration.sql`) là lớp bảo vệ tính đúng đắn cuối cùng ở DB. Nếu bỏ index này, khi Redis mất dữ liệu hoặc key hết hạn đúng lúc worker chưa dọn, hai user vẫn có thể cùng giữ một ghế.
+
+2. **Redis chết hoặc mất dữ liệu giữa chừng thì hệ thống có bán trùng không? Vì sao?**
+   - Không bán trùng. Khi Redis mất key hold, request thứ hai vượt qua Redis nhưng sẽ bị Postgres chặn bởi partial unique index `booking_seat_active_unique` (`P2002`), rollback và nhả key tạm (`booking.service.js`). Nếu Redis chết hẳn (`503 SERVICE_UNAVAILABLE`), API từ chối nhận booking mới.
+
+3. **Hai request cùng lúc vào cùng một ghế: mô tả từng bước điều gì xảy ra ở Redis và Postgres.**
+   - Cả hai gọi `holdSeatsLua` (`seat-hold.service.js`). Vì Redis thực thi Lua đơn luồng, chỉ 1 request nhận `1` (set key `hold:{eventId}:{seatId}` với TTL), request còn lại nhận `0` và trả `409 SEAT_UNAVAILABLE` ngay lập tức.
+   - Request thắng tiếp tục mở transaction Postgres, chạy lazy expiration và insert `Booking(PENDING)` + `BookingSeat(isActive=true)`.
+
+4. **Vì sao dùng Lua script thay vì nhiều lệnh `SET NX` liên tiếp? Điều gì xảy ra khi giữ 2 ghế và chỉ giữ được 1?**
+   - Nếu dùng nhiều `SET NX` rời rạc, request A giữ `[s1, s2]` và B giữ `[s2, s3]` có thể làm A giữ được `s1`, B giữ được `s2`, rồi cả hai cùng kẹt hoặc phải tự rollback thủ công. Lua script kiểm tra `EXISTS` toàn bộ `KEYS` trước rồi mới `SET` tất cả (all-or-nothing) trong một thao tác nguyên tử.
+
+5. **Vì sao `releaseSeats` phải kiểm tra `bookingId` trước khi xoá key?**
+   - Tránh trường hợp booking A hết hạn, TTL key đã tự mất, user B giữ lại được ghế đó (key mang giá trị `bookingId_B`), rồi tiến trình dọn dẹp chậm của A mới chạy `DEL` và xoá nhầm hold của B (`releaseSeatsLua` kiểm tra `GET == ARGV[1]`).
+
+6. **Partial unique index là gì? Vì sao không dùng unique thường trên `seatId`?**
+   - Partial unique index chỉ áp dụng ràng buộc duy nhất trên một tập con bản ghi thoả điều kiện (`WHERE "isActive" = true`). Nếu dùng `UNIQUE(seatId)` thường, một ghế sau khi bị huỷ (`CANCELLED`) hoặc hết hạn (`EXPIRED`) sẽ không bao giờ có thể được đặt lại bởi người khác.
+
+7. **Key Redis hết hạn nhưng booking vẫn PENDING trong DB: xử lý thế nào (lazy expiration)? Vì sao vẫn cần job và sweeper?**
+   - **Lazy expiration** (`booking.service.js`): ngay trong transaction tạo booking mới, hệ thống đánh `EXPIRED` và `isActive = false` cho các booking `PENDING` quá `expiresAt` đang giữ ghế đó.
+   - Vẫn cần **BullMQ delayed job + sweeper 60s** (`expiry.queue.js`, `expiry.worker.js`) để chủ động nhả ghế và phát realtime `AVAILABLE` cho các user đang xem sơ đồ ghế, ngay cả khi không có ai đặt đè lên ghế đó.
+
+8. **`SELECT ... FOR UPDATE` làm gì? Race giữa thanh toán và hết hạn được xử lý ra sao?**
+   - `SELECT ... FOR UPDATE` (`payment.service.js`, `expiry.worker.js`) khoá dòng `Booking` ở mức row-level trong suốt transaction. Nếu `payBooking` và `expireBooking` chạy đồng thời, Postgres tuần tự hoá hai transaction: bên vào trước quyết định trạng thái cuối (`CONFIRMED` hoặc `EXPIRED`), bên vào sau thấy trạng thái đã đổi nên bỏ qua an toàn.
+
+9. **Idempotency key giải quyết vấn đề gì? Lưu ở đâu? Client nên sinh khi nào?**
+   - Giải quyết lỗi mạng khiến client retry gửi lại request thanh toán, tránh trừ tiền hai lần. Lưu cặp `(bookingId, idempotencyKey)` với unique constraint trong bảng `Payment`. Client (`CheckoutPage.jsx`) sinh UUID một lần bằng `useRef` cho mỗi lần thử thanh toán và giữ nguyên key đó khi retry lỗi mạng (chỉ reset khi `402 PAYMENT_FAILED` để thử lại với key mới).
+
+10. **Refresh token rotation và reuse detection hoạt động thế nào? Vì sao lưu hash?**
+    - Mỗi lần `/api/auth/refresh` (`auth.service.js`), server xoá token cũ, đánh dấu `refresh:used:{tokenId}` và cấp token mới. Nếu token cũ bị dùng lại (`refresh:used:{tokenId}` tồn tại), hệ thống coi là bị đánh cắp và huỷ toàn bộ phiên `refresh:{userId}:*`. Lưu SHA-256 hash trong Redis để nếu lộ dữ liệu Redis, kẻ tấn công vẫn không dùng được token.
+
+11. **Muốn chạy 3 instance API thì phải đổi gì?**
+    - Đã sẵn sàng cho multi-instance: Socket.IO dùng `@socket.io/redis-adapter` (`socket.js`) để đồng bộ broadcast giữa các instance; worker hết hạn tách thành process riêng (`worker.js`); đặt Load Balancer (Nginx/ALB) phía trước với sticky session (hoặc bật WebSocket transport) cho Socket.IO handshake.
+
+12. **Tại sao tiền dùng số nguyên? Tại sao chọn cursor pagination thay vì offset?**
+    - Tiền dùng số nguyên VND (`Int`) để tránh sai số dấu phẩy động (`0.1 + 0.2 !== 0.3`).
+    - Cursor pagination (`(createdAt DESC, id DESC)` trong `booking.service.js`) ổn định khi có bản ghi mới chèn vào lúc đang lướt trang (không bị trùng hay sót như `OFFSET`) và tận dụng index hiệu quả.
+
+13. **Với 100.000 ghế và 10.000 request/giây, nút thắt cổ chai ở đâu và sẽ tối ưu thế nào?**
+    - Nút thắt: (1) `MGET` 100.000 key và payload JSON lớn ở `GET /seats`; (2) kết nối & ghi Postgres khi nhiều request hợp lệ cùng lúc.
+    - Tối ưu: chia sơ đồ ghế theo khu vực (zone/section) + cache CDN/Redis cho phần tĩnh; sharding Redis theo `eventId`; dùng PgBouncer pool kết nối Postgres; tách đọc/ghi (read replica) và đẩy thanh toán sang mô hình bất đồng bộ (webhook).
