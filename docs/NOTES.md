@@ -81,3 +81,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Merge trực tiếp vào cache giúp UI cập nhật tức thì mà không phải refetch toàn bộ 100 ghế mỗi khi có người khác giữ/nhả ghế; đồng thời vẫn giữ `invalidateQueries` làm fallback khi có xung đột 409.
 - **Đánh đổi:** Truyền `createSocket` qua props (mặc định `() => io()`) giúp test Vitest dễ dàng inject mock socket mà không cần mock toàn bộ module `socket.io-client`.
 - **Cách kiểm chứng:** `npm run check` (41/41 API tests + 5/5 Web tests pass, gồm `test/seat-map.test.jsx`: render đúng trạng thái và disable `HELD`/`SOLD`, nhận `seats:update` đổi trạng thái UI, và chặn chọn quá 6 ghế).
+
+### T13 — Frontend: checkout + booking của tôi
+- **Quyết định:** Giữ `Idempotency-Key` trong `useRef` (`idempotencyKeyRef`) ở `CheckoutPage`: chỉ tạo mới khi chưa có, giữ nguyên khi gặp lỗi mạng/5xx để retry dùng lại đúng key cũ, và reset về `null` khi thành công, `402 PAYMENT_FAILED` (cho thử lại với key mới), hoặc `410 BOOKING_EXPIRED`.
+- **Lý do:** Nếu tạo `crypto.randomUUID()` mới mỗi lần bấm nút, người dùng bấm lại sau khi rớt mạng sẽ gửi key khác và có nguy cơ trừ tiền hai lần nếu request trước đã tới server.
+- **Đánh đổi:** Nếu người dùng F5 trang checkout khi đang chờ phản hồi mạng, `useRef` sẽ mất; tuy nhiên backend vẫn có `ALREADY_PAID` (409) bảo vệ ở tầng DB.
+- **Cách kiểm chứng:** `npm run check` (41/41 API tests + 8/8 Web tests pass, gồm `test/checkout.test.jsx`: `useCountdown` đếm ngược và dừng ở 0 với fake timers, retry sau lỗi mạng dùng lại cùng `Idempotency-Key`, và ẩn/disable thanh toán khi hết hạn).

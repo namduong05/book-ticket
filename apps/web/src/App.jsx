@@ -3,6 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './lib/auth.jsx';
+import { BookingsPage } from './pages/BookingsPage.jsx';
+import { CheckoutPage } from './pages/CheckoutPage.jsx';
 import { EventDetailPage } from './pages/EventDetailPage.jsx';
 import { EventsPage } from './pages/EventsPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
@@ -16,14 +18,6 @@ const queryClient = new QueryClient({
     },
   },
 });
-
-function BookingsPlaceholder() {
-  return <div className="text-sm text-slate-600">Vé của tôi (T13)</div>;
-}
-
-function CheckoutPlaceholder() {
-  return <div className="text-sm text-slate-600">Thanh toán (T13)</div>;
-}
 
 export function App() {
   return (
@@ -41,7 +35,7 @@ export function App() {
                 path="/checkout/:bookingId"
                 element={
                   <ProtectedRoute>
-                    <CheckoutPlaceholder />
+                    <CheckoutPage />
                   </ProtectedRoute>
                 }
               />
@@ -49,7 +43,7 @@ export function App() {
                 path="/bookings"
                 element={
                   <ProtectedRoute>
-                    <BookingsPlaceholder />
+                    <BookingsPage />
                   </ProtectedRoute>
                 }
               />
