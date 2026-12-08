@@ -11,3 +11,13 @@ export const createBookingSchema = z.object({
       message: 'seatIds must not contain duplicates',
     }),
 });
+
+export const bookingIdParamsSchema = z.object({
+  id: z.string().uuid(),
+});
+
+export const payBookingSchema = z
+  .object({
+    simulate: z.enum(['success', 'fail']).optional(),
+  })
+  .default({});

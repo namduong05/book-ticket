@@ -51,3 +51,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Delayed job nhả ghế đúng hạn ngay sau TTL; sweeper làm lưới an toàn nếu job bị mất (VD: Redis restart trước khi job chạy hoặc lỗi tạm thời). `FOR UPDATE` đảm bảo an toàn khi đua với luồng thanh toán.
 - **Đánh đổi:** Tách `worker.js` thành process riêng (`npm run dev:worker`) để không làm nặng event loop của API server và dễ scale độc lập.
 - **Cách kiểm chứng:** `npm run check` (28/28 tests pass, gồm `test/expiry.test.js`: delayed job hết hạn sau 3.8s với `HOLD_TTL_SECONDS=2`, sweeper dọn booking không có job, `expireBooking` idempotent, không expire booking `CONFIRMED`).
+
+### T08 — Thanh toán idempotent
+- **Quyết định:** Dùng `SELECT ... FOR UPDATE` trên dòng `Booking` trong interactive transaction kết hợp unique constraint `(bookingId, idempotencyKey)` trên bảng `Payment`.
+- **Lý do:** `FOR UPDATE` tuần tự hoá mọi request thanh toán và job hết hạn trên cùng một booking, loại bỏ hoàn toàn race condition giữa `payBooking` và `expireBooking`; `idempotencyKey` đảm bảo retry do lỗi mạng không trừ tiền hai lần.
+- **Đánh đổi:** Giữ row lock trong lúc gọi `mock-gateway` (100-300ms) là chấp nhận được vì lock chỉ trên 1 dòng `Booking` của đúng user đó; trong thực tế có thể chuyển sang mô hình 2 pha nếu gateway chậm hơn.
+- **Cách kiểm chứng:** `npm run check` (35/35 tests pass, gồm `test/payments.test.js`: replay cùng key chỉ tạo 1 `Payment`, 2 key song song → 200 & 409 `ALREADY_PAID`, `simulate=fail` → 402 và thử lại thành công, quá hạn → 410, 20 lần race `payBooking` vs `expireBooking` luôn nhất quán).

@@ -1,15 +1,24 @@
 import { Router } from 'express';
+import { z } from 'zod';
+import { AppError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
-import { createBookingSchema } from './booking.schemas.js';
+import {
+  bookingIdParamsSchema,
+  createBookingSchema,
+  payBookingSchema,
+} from './booking.schemas.js';
+
+const uuidSchema = z.string().uuid();
 
 /**
  * Create Express router for /api/bookings.
  * @param {object} deps
  * @param {ReturnType<import('./booking.service.js').createBookingService>} deps.bookingService
+ * @param {ReturnType<import('../payments/payment.service.js').createPaymentService>} deps.paymentService
  * @returns {import('express').Router}
  */
-export function createBookingRouter({ bookingService }) {
+export function createBookingRouter({ bookingService, paymentService }) {
   const router = Router();
 
   router.use(requireAuth);
@@ -26,6 +35,33 @@ export function createBookingRouter({ bookingService }) {
       next(err);
     }
   });
+
+  router.post(
+    '/:id/pay',
+    validate({ params: bookingIdParamsSchema, body: payBookingSchema }),
+    async (req, res, next) => {
+      try {
+        const rawKey = req.get('Idempotency-Key');
+        if (!rawKey) {
+          throw new AppError('IDEMPOTENCY_KEY_REQUIRED', 400, 'Idempotency-Key header is required');
+        }
+        const parsedKey = uuidSchema.safeParse(rawKey);
+        if (!parsedKey.success) {
+          throw new AppError('VALIDATION_ERROR', 400, 'Idempotency-Key must be a valid UUID');
+        }
+
+        const result = await paymentService.payBooking({
+          bookingId: req.params.id,
+          userId: req.user.id,
+          idempotencyKey: parsedKey.data,
+          simulate: req.body?.simulate,
+        });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   return router;
 }

@@ -11,6 +11,7 @@ import { createBookingService } from './modules/bookings/booking.service.js';
 import { createSeatHoldService } from './modules/bookings/seat-hold.service.js';
 import { createEventsRouter } from './modules/events/events.routes.js';
 import { createEventsService } from './modules/events/events.service.js';
+import { createPaymentService } from './modules/payments/payment.service.js';
 
 /**
  * Run a promise with a hard timeout.
@@ -56,7 +57,8 @@ export function createApp({ prisma, redis, expiryQueue = {} }) {
 
   const seatHoldService = createSeatHoldService({ redis });
   const bookingService = createBookingService({ prisma, seatHoldService, expiryQueue });
-  app.use('/api/bookings', createBookingRouter({ bookingService }));
+  const paymentService = createPaymentService({ prisma, seatHoldService });
+  app.use('/api/bookings', createBookingRouter({ bookingService, paymentService }));
 
   app.get('/health', async (_req, res) => {
     let postgresStatus = 'down';
