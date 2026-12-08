@@ -146,5 +146,181 @@ export function createBookingService({
         seats,
       };
     },
+
+    /**
+     * Cancel a PENDING booking owned by userId, release Redis holds, and deactivate BookingSeat rows.
+     * @param {{ bookingId: string, userId: string }} input
+     */
+    async cancelBooking({ bookingId, userId }) {
+      const txResult = await prisma.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw`
+          SELECT id, "userId", "eventId", status
+          FROM "Booking"
+          WHERE id = ${bookingId}::uuid
+          FOR UPDATE
+        `;
+
+        const booking = rows[0];
+        if (!booking) {
+          throw new AppError('NOT_FOUND', 404, 'Booking not found');
+        }
+        if (booking.userId !== userId) {
+          throw new AppError('FORBIDDEN', 403, 'You do not own this booking');
+        }
+        if (booking.status !== 'PENDING') {
+          throw new AppError('BOOKING_NOT_PENDING', 409, `Cannot cancel booking in ${booking.status} status`);
+        }
+
+        const activeSeats = await tx.bookingSeat.findMany({
+          where: { bookingId, isActive: true },
+          select: { seatId: true },
+        });
+
+        const updated = await tx.booking.update({
+          where: { id: bookingId },
+          data: { status: 'CANCELLED' },
+          select: {
+            id: true,
+            status: true,
+            totalAmount: true,
+            expiresAt: true,
+          },
+        });
+
+        await tx.bookingSeat.updateMany({
+          where: { bookingId, isActive: true },
+          data: { isActive: false },
+        });
+
+        return {
+          booking: updated,
+          eventId: booking.eventId,
+          seatIds: activeSeats.map((s) => s.seatId),
+        };
+      });
+
+      if (txResult.seatIds.length > 0) {
+        await seatHoldService.releaseSeats(txResult.eventId, txResult.seatIds, bookingId);
+        await realtimePublisher.publishSeatUpdate?.(
+          txResult.eventId,
+          txResult.seatIds,
+          'AVAILABLE'
+        );
+      }
+
+      return txResult.booking;
+    },
+
+    /**
+     * List bookings for a user using keyset cursor pagination (createdAt DESC, id DESC).
+     * @param {{ userId: string, cursor?: string, limit?: number }} input
+     */
+    async listMyBookings({ userId, cursor, limit = 10 }) {
+      let cursorFilter = {};
+      if (cursor) {
+        const sepIdx = cursor.indexOf('_');
+        if (sepIdx === -1) {
+          throw new AppError('VALIDATION_ERROR', 400, 'Invalid cursor format');
+        }
+        const cursorDate = new Date(cursor.slice(0, sepIdx));
+        const cursorId = cursor.slice(sepIdx + 1);
+        if (Number.isNaN(cursorDate.getTime()) || !cursorId) {
+          throw new AppError('VALIDATION_ERROR', 400, 'Invalid cursor format');
+        }
+        cursorFilter = {
+          OR: [
+            { createdAt: { lt: cursorDate } },
+            { createdAt: cursorDate, id: { lt: cursorId } },
+          ],
+        };
+      }
+
+      const rows = await prisma.booking.findMany({
+        where: {
+          userId,
+          ...cursorFilter,
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
+        select: {
+          id: true,
+          status: true,
+          totalAmount: true,
+          expiresAt: true,
+          createdAt: true,
+          event: {
+            select: { id: true, name: true, venue: true, startsAt: true },
+          },
+          bookingSeats: {
+            select: {
+              seat: {
+                select: { id: true, label: true, row: true, number: true, price: true },
+              },
+            },
+          },
+        },
+      });
+
+      const hasMore = rows.length > limit;
+      const items = (hasMore ? rows.slice(0, limit) : rows).map((b) => ({
+        id: b.id,
+        status: b.status,
+        totalAmount: b.totalAmount,
+        expiresAt: b.expiresAt,
+        createdAt: b.createdAt,
+        event: b.event,
+        seats: b.bookingSeats.map((bs) => bs.seat),
+      }));
+
+      const last = items[items.length - 1];
+      const nextCursor = hasMore && last ? `${last.createdAt.toISOString()}_${last.id}` : null;
+
+      return { items, nextCursor };
+    },
+
+    /**
+     * Get a single booking by ID (owner only).
+     * @param {{ bookingId: string, userId: string }} input
+     */
+    async getBookingById({ bookingId, userId }) {
+      const booking = await prisma.booking.findUnique({
+        where: { id: bookingId },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          totalAmount: true,
+          expiresAt: true,
+          createdAt: true,
+          event: {
+            select: { id: true, name: true, venue: true, startsAt: true },
+          },
+          bookingSeats: {
+            select: {
+              seat: {
+                select: { id: true, label: true, row: true, number: true, price: true },
+              },
+            },
+          },
+        },
+      });
+
+      if (!booking) {
+        throw new AppError('NOT_FOUND', 404, 'Booking not found');
+      }
+      if (booking.userId !== userId) {
+        throw new AppError('FORBIDDEN', 403, 'You do not own this booking');
+      }
+
+      return {
+        id: booking.id,
+        status: booking.status,
+        totalAmount: booking.totalAmount,
+        expiresAt: booking.expiresAt,
+        createdAt: booking.createdAt,
+        event: booking.event,
+        seats: booking.bookingSeats.map((bs) => bs.seat),
+      };
+    },
   };
 }

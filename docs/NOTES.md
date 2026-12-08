@@ -57,3 +57,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** `FOR UPDATE` tuần tự hoá mọi request thanh toán và job hết hạn trên cùng một booking, loại bỏ hoàn toàn race condition giữa `payBooking` và `expireBooking`; `idempotencyKey` đảm bảo retry do lỗi mạng không trừ tiền hai lần.
 - **Đánh đổi:** Giữ row lock trong lúc gọi `mock-gateway` (100-300ms) là chấp nhận được vì lock chỉ trên 1 dòng `Booking` của đúng user đó; trong thực tế có thể chuyển sang mô hình 2 pha nếu gateway chậm hơn.
 - **Cách kiểm chứng:** `npm run check` (35/35 tests pass, gồm `test/payments.test.js`: replay cùng key chỉ tạo 1 `Payment`, 2 key song song → 200 & 409 `ALREADY_PAID`, `simulate=fail` → 402 và thử lại thành công, quá hạn → 410, 20 lần race `payBooking` vs `expireBooking` luôn nhất quán).
+
+### T09 — Huỷ booking và booking của tôi
+- **Quyết định:** Dùng `SELECT ... FOR UPDATE` khi huỷ booking (`PENDING` → `CANCELLED`, `isActive=false`, nhả Redis hold), và dùng keyset cursor pagination `(createdAt DESC, id DESC)` cho `GET /api/bookings`.
+- **Lý do:** Keyset cursor ổn định khi có booking mới chèn vào (không bị trùng hay sót bản ghi như `OFFSET`), đồng thời tận dụng index `(userId, createdAt)` có sẵn.
+- **Đánh đổi:** Cursor dạng `${createdAt.toISOString()}_${id}` không hỗ trợ nhảy thẳng tới trang bất kỳ (page N), nhưng phù hợp với danh sách "Booking của tôi" (load more / infinite scroll).
+- **Cách kiểm chứng:** `npm run check` (39/39 tests pass, gồm `test/bookings-manage.test.js`: huỷ `PENDING` rồi đặt lại được, huỷ `CONFIRMED` hoặc huỷ lần 2 → 409, phân trang không trùng/sót khi có booking mới chen vào, user khác xem → 403).
