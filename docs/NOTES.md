@@ -39,3 +39,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Redis thực thi Lua script đơn luồng (atomic), đảm bảo giữ nhiều ghế theo nguyên tắc all-or-nothing (không bị giữ dở dang khi trùng 1 ghế), và `releaseSeatsLua` kiểm tra `GET == bookingId` trước khi `DEL` để không xoá nhầm hold của người khác sau khi TTL hết.
 - **Đánh đổi:** `defineCommand` dùng `EVALSHA` tự động fallback `EVAL`; cần truyền số lượng `KEYS` động (`keys.length`) khi gọi.
 - **Cách kiểm chứng:** `npm run check` (19/19 tests pass, gồm `test/seat-hold.test.js`: 200 concurrent hold cùng 1 ghế → đúng 1 winner, overlap `[s1,s2]` vs `[s2,s3]` all-or-nothing, TTL tự hết hạn, và `releaseSeats` sai `bookingId` không xoá key).
+
+### T06 — Tạo booking (giữ chỗ)
+- **Quyết định:** Kết hợp Redis Lua hold (lớp chặn nhanh) + Postgres transaction với lazy expiration và partial unique index `booking_seat_active_unique` (lớp bảo vệ cuối cùng). Nếu Postgres ném `P2002`, rollback và gọi `releaseSeats` trong Redis.
+- **Lý do:** Nếu chỉ có Redis, mất dữ liệu Redis hoặc race sau TTL sẽ gây bán trùng. Nếu chỉ có Postgres, hàng nghìn request đồng thời sẽ đập thẳng vào DB lock. Lazy expiration xử lý trường hợp key Redis đã hết hạn nhưng worker dọn chưa chạy.
+- **Đánh đổi:** Khi Redis down (`503 SERVICE_UNAVAILABLE`), hệ thống từ chối nhận booking mới thay vì fallback hoàn toàn sang DB để bảo vệ Postgres khỏi quá tải đột biến.
+- **Cách kiểm chứng:** `npm run check` (25/25 tests pass, gồm `test/bookings.test.js`: 50 user song song cùng 1 ghế → 1×201 & 49×409, mô phỏng mất key Redis vẫn bị 409 và nhả key tạm, lazy expiration, Redis down → 503).

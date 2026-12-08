@@ -6,6 +6,9 @@ import { createHttpLogger } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
+import { createBookingRouter } from './modules/bookings/booking.routes.js';
+import { createBookingService } from './modules/bookings/booking.service.js';
+import { createSeatHoldService } from './modules/bookings/seat-hold.service.js';
 import { createEventsRouter } from './modules/events/events.routes.js';
 import { createEventsService } from './modules/events/events.service.js';
 
@@ -50,6 +53,10 @@ export function createApp({ prisma, redis }) {
 
   const eventsService = createEventsService({ prisma, redis });
   app.use('/api/events', createEventsRouter({ eventsService }));
+
+  const seatHoldService = createSeatHoldService({ redis });
+  const bookingService = createBookingService({ prisma, seatHoldService });
+  app.use('/api/bookings', createBookingRouter({ bookingService }));
 
   app.get('/health', async (_req, res) => {
     let postgresStatus = 'down';
