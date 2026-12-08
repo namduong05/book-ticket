@@ -4,10 +4,12 @@ import { redis } from './lib/redis.js';
 import { createExpiryQueue } from './modules/bookings/expiry.queue.js';
 import { createExpiryHandlers } from './modules/bookings/expiry.worker.js';
 import { createSeatHoldService } from './modules/bookings/seat-hold.service.js';
+import { createRealtimePublisher } from './modules/realtime/publisher.js';
 
 const seatHoldService = createSeatHoldService({ redis });
 const expiryQueue = createExpiryQueue();
-const handlers = createExpiryHandlers({ prisma, seatHoldService });
+const realtimePublisher = createRealtimePublisher({ redis });
+const handlers = createExpiryHandlers({ prisma, seatHoldService, realtimePublisher });
 
 await expiryQueue.scheduleSweeper();
 const workerHandle = handlers.startWorker();

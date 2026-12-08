@@ -36,7 +36,7 @@ function withTimeout(promise, ms) {
  * @param {import('ioredis').default} deps.redis
  * @returns {import('express').Express}
  */
-export function createApp({ prisma, redis, expiryQueue = {} }) {
+export function createApp({ prisma, redis, expiryQueue = {}, realtimePublisher = {} }) {
   const app = express();
 
   app.use(createHttpLogger());
@@ -56,8 +56,17 @@ export function createApp({ prisma, redis, expiryQueue = {} }) {
   app.use('/api/events', createEventsRouter({ eventsService }));
 
   const seatHoldService = createSeatHoldService({ redis });
-  const bookingService = createBookingService({ prisma, seatHoldService, expiryQueue });
-  const paymentService = createPaymentService({ prisma, seatHoldService });
+  const bookingService = createBookingService({
+    prisma,
+    seatHoldService,
+    expiryQueue,
+    realtimePublisher,
+  });
+  const paymentService = createPaymentService({
+    prisma,
+    seatHoldService,
+    realtimePublisher,
+  });
   app.use('/api/bookings', createBookingRouter({ bookingService, paymentService }));
 
   app.get('/health', async (_req, res) => {

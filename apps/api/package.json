@@ -15,6 +15,8 @@
   },
   "dependencies": {
     "@prisma/client": "^6.6.0",
+    "@socket.io/redis-adapter": "^8.3.0",
+    "@socket.io/redis-emitter": "^5.1.0",
     "argon2": "^0.45.2",
     "bullmq": "^6.7.13",
     "cookie-parser": "^1.4.7",
@@ -24,11 +26,13 @@
     "jsonwebtoken": "^9.0.3",
     "pino": "^9.6.0",
     "pino-http": "^10.4.0",
+    "socket.io": "^4.8.4",
     "zod": "^3.24.2"
   },
   "devDependencies": {
     "dotenv": "^16.4.7",
     "prisma": "^6.6.0",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.1.0",
     "vitest": "^3.0.9"
   }

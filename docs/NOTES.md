@@ -63,3 +63,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Keyset cursor ổn định khi có booking mới chèn vào (không bị trùng hay sót bản ghi như `OFFSET`), đồng thời tận dụng index `(userId, createdAt)` có sẵn.
 - **Đánh đổi:** Cursor dạng `${createdAt.toISOString()}_${id}` không hỗ trợ nhảy thẳng tới trang bất kỳ (page N), nhưng phù hợp với danh sách "Booking của tôi" (load more / infinite scroll).
 - **Cách kiểm chứng:** `npm run check` (39/39 tests pass, gồm `test/bookings-manage.test.js`: huỷ `PENDING` rồi đặt lại được, huỷ `CONFIRMED` hoặc huỷ lần 2 → 409, phân trang không trùng/sót khi có booking mới chen vào, user khác xem → 403).
+
+### T10 — Realtime Socket.IO + Redis adapter
+- **Quyết định:** Dùng `@socket.io/redis-adapter` (pub/sub client riêng) trên Socket.IO server và `@socket.io/redis-emitter` trong `publisher.js` cho cả API và worker process.
+- **Lý do:** `@socket.io/redis-emitter` cho phép worker hết hạn (chạy ở process riêng) phát `seats:update` tới đúng room `event:{eventId}` qua Redis mà không cần gắn Socket.IO server vào worker; đồng thời Redis adapter giúp nhiều instance API đồng bộ broadcast cho mọi client.
+- **Đánh đổi:** Cần đóng cả `io`, `pubClient`, và `subClient` khi graceful shutdown để tránh treo tiến trình.
+- **Cách kiểm chứng:** `npm run check` (41/41 tests pass, gồm `test/realtime.test.js`: client nhận `HELD` / `SOLD` / `AVAILABLE` đúng room, client ở event khác không nhận, và 2 instance Socket.IO khác cổng giao tiếp qua Redis adapter).

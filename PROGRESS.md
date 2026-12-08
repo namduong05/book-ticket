@@ -10,7 +10,7 @@
 - [x] T07 Hết hạn giữ chỗ (BullMQ) [MUST]
 - [x] T08 Thanh toán idempotent [MUST]
 - [x] T09 Huỷ booking và booking của tôi [MUST]
-- [ ] T10 Realtime Socket.IO + Redis adapter [MUST]
+- [x] T10 Realtime Socket.IO + Redis adapter [MUST]
 - [ ] T11 Frontend bootstrap + Auth UI [MUST]
 - [ ] T12 Frontend: danh sách sự kiện + sơ đồ ghế realtime [MUST]
 - [ ] T13 Frontend: checkout + booking của tôi [MUST]
