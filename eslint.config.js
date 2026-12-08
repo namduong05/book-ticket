@@ -20,6 +20,7 @@ export default [
         Buffer: 'readonly',
         URL: 'readonly',
         URLSearchParams: 'readonly',
+        performance: 'readonly',
       },
     },
     rules: {

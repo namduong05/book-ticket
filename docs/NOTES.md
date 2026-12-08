@@ -87,3 +87,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Nếu tạo `crypto.randomUUID()` mới mỗi lần bấm nút, người dùng bấm lại sau khi rớt mạng sẽ gửi key khác và có nguy cơ trừ tiền hai lần nếu request trước đã tới server.
 - **Đánh đổi:** Nếu người dùng F5 trang checkout khi đang chờ phản hồi mạng, `useRef` sẽ mất; tuy nhiên backend vẫn có `ALREADY_PAID` (409) bảo vệ ở tầng DB.
 - **Cách kiểm chứng:** `npm run check` (41/41 API tests + 8/8 Web tests pass, gồm `test/checkout.test.jsx`: `useCountdown` đếm ngược và dừng ở 0 với fake timers, retry sau lỗi mạng dùng lại cùng `Idempotency-Key`, và ẩn/disable thanh toán khi hết hạn).
+
+### T14 — Load test chứng minh không bán trùng
+- **Quyết định:** Viết `loadtest/contention.js` tự khởi động server in-process trên port ngẫu nhiên, tạo sẵn 500 user và ký JWT trực tiếp bằng `JWT_ACCESS_SECRET`, dùng `node:http` với keep-alive pool (`maxSockets = 128`) để bắn 500 request đồng thời (Kịch bản A) và 2000 request ngẫu nhiên 1–3 ghế (Kịch bản B), sau đó kiểm tra bất biến bằng SQL.
+- **Lý do:** Ký JWT trực tiếp bỏ qua chi phí hash `argon2` của bước login để đo đúng khả năng chịu tải và tính đúng đắn của luồng giữ ghế; dùng HTTP keep-alive pool tránh cạn ephemeral port / SYN backlog trên Windows loopback.
+- **Đánh đổi:** Chạy in-process trên 1 máy local nên số liệu throughput/latency phản ánh môi trường dev (Docker Postgres + Redis trên cùng máy), không phải benchmark production phân tán.
+- **Cách kiểm chứng:** `npm run loadtest` chạy 3 lần liên tiếp: Kịch bản A luôn đúng 1×201 & 499×409 (~334–341 req/s), Kịch bản B 2000 request luôn có 0 ghế trùng và `activeSeatCount === activeBookingSeatCount` (100/100); `npm run check` pass toàn bộ.
