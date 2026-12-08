@@ -6,6 +6,8 @@ import { createHttpLogger } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
+import { createEventsRouter } from './modules/events/events.routes.js';
+import { createEventsService } from './modules/events/events.service.js';
 
 /**
  * Run a promise with a hard timeout.
@@ -45,6 +47,9 @@ export function createApp({ prisma, redis }) {
 
   const authService = createAuthService({ prisma, redis });
   app.use('/api/auth', createAuthRouter({ authService, redis }));
+
+  const eventsService = createEventsService({ prisma, redis });
+  app.use('/api/events', createEventsRouter({ eventsService }));
 
   app.get('/health', async (_req, res) => {
     let postgresStatus = 'down';

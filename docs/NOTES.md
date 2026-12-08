@@ -27,3 +27,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Lưu hash thay vì plaintext giúp lộ Redis cũng không lộ token; gắn `tokenId` vào key `refresh:used:{tokenId}` cho phép phát hiện reuse detection và huỷ toàn bộ phiên của user ngay lập tức.
 - **Đánh đổi:** Không tạo bảng `RefreshToken` trong Postgres để giảm ghi DB; đánh đổi là nếu Redis mất dữ liệu thì user phải đăng nhập lại.
 - **Cách kiểm chứng:** `npm run check` (12/12 tests pass, gồm `test/auth.test.js`: register/login/me/refresh/logout, email trùng 409, sai mật khẩu 401 chung thông báo, reuse detection huỷ toàn bộ phiên, rate limit login 429).
+
+### T04 — Events và sơ đồ ghế (đọc)
+- **Quyết định:** Không lưu cột `status` trên bảng `Seat`; tính trạng thái khi đọc (`SOLD` từ `BookingSeat.isActive` thuộc booking `CONFIRMED` trong 1 query Prisma, `HELD` từ 1 lệnh Redis `MGET` cho toàn bộ ghế).
+- **Lý do:** Tránh N+1 query/Redis round-trip khi sơ đồ có hàng trăm ghế, đồng thời không phải đồng bộ cột `status` thủ công khi key Redis tự hết hạn.
+- **Đánh đổi:** `MGET` một lần cho 100 ghế rất nhanh (<1ms), nhưng nếu sự kiện có 100.000 ghế sẽ cần chia batch hoặc phân trang theo khu vực (zone).
+- **Cách kiểm chứng:** `npm run check` (15/15 tests pass, gồm `test/events.test.js` kiểm tra 100 ghế, trạng thái `AVAILABLE`/`HELD`/`SOLD`, 404 khi event không tồn tại, và `redis.mget` chỉ gọi đúng 1 lần).

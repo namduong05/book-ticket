@@ -4,7 +4,7 @@
 - [x] T01 Docker infra + API skeleton [MUST]
 - [x] T02 Prisma schema, migration, seed [MUST]
 - [x] T03 Auth [MUST]
-- [ ] T04 Events và sơ đồ ghế (đọc) [MUST]
+- [x] T04 Events và sơ đồ ghế (đọc) [MUST]
 - [ ] T05 Seat hold service bằng Redis Lua [MUST]
 - [ ] T06 Tạo booking (giữ chỗ) [MUST]
 - [ ] T07 Hết hạn giữ chỗ (BullMQ) [MUST]
