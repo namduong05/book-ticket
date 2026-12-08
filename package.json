@@ -16,7 +16,7 @@
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:seed": "npm run db:seed -w apps/api",
     "lint": "eslint .",
-    "test": "vitest run --passWithNoTests",
+    "test": "npm test --workspaces --if-present",
     "check": "npm run lint && npm test",
     "loadtest": "node loadtest/contention.js"
   },
