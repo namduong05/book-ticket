@@ -75,3 +75,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Giữ access token trong memory tránh bị đánh cắp qua XSS; `refresh_token` nằm trong cookie `httpOnly` nên vẫn khôi phục phiên khi F5 trang (`AuthProvider` gọi `/api/auth/refresh` lúc mount).
 - **Đánh đổi:** Nếu người dùng mở nhiều tab, mỗi tab tự giữ access token riêng trong memory và cùng dùng chung cookie `refresh_token` (rotation ở backend vẫn đảm bảo an toàn).
 - **Cách kiểm chứng:** `npm run check` (41/41 API tests + 3/3 Web tests pass: `ProtectedRoute` chuyển hướng `/login` khi chưa đăng nhập, `apiFetch` tự refresh khi 401 và chỉ retry tối đa 1 lần).
+
+### T12 — Frontend: danh sách sự kiện + sơ đồ ghế realtime
+- **Quyết định:** Dùng `queryClient.setQueryData` để merge trực tiếp sự kiện `seats:update` từ Socket.IO vào cache `['event-seats', eventId]` của TanStack Query; khi `POST /api/bookings` trả `409` thì xoá lựa chọn hiện tại và `invalidateQueries`.
+- **Lý do:** Merge trực tiếp vào cache giúp UI cập nhật tức thì mà không phải refetch toàn bộ 100 ghế mỗi khi có người khác giữ/nhả ghế; đồng thời vẫn giữ `invalidateQueries` làm fallback khi có xung đột 409.
+- **Đánh đổi:** Truyền `createSocket` qua props (mặc định `() => io()`) giúp test Vitest dễ dàng inject mock socket mà không cần mock toàn bộ module `socket.io-client`.
+- **Cách kiểm chứng:** `npm run check` (41/41 API tests + 5/5 Web tests pass, gồm `test/seat-map.test.jsx`: render đúng trạng thái và disable `HELD`/`SOLD`, nhận `seats:update` đổi trạng thái UI, và chặn chọn quá 6 ghế).
