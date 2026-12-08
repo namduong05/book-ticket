@@ -33,3 +33,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Tránh N+1 query/Redis round-trip khi sơ đồ có hàng trăm ghế, đồng thời không phải đồng bộ cột `status` thủ công khi key Redis tự hết hạn.
 - **Đánh đổi:** `MGET` một lần cho 100 ghế rất nhanh (<1ms), nhưng nếu sự kiện có 100.000 ghế sẽ cần chia batch hoặc phân trang theo khu vực (zone).
 - **Cách kiểm chứng:** `npm run check` (15/15 tests pass, gồm `test/events.test.js` kiểm tra 100 ghế, trạng thái `AVAILABLE`/`HELD`/`SOLD`, 404 khi event không tồn tại, và `redis.mget` chỉ gọi đúng 1 lần).
+
+### T05 — Seat hold service bằng Redis Lua
+- **Quyết định:** Dùng `redis.defineCommand` nạp 2 Lua script (`holdSeatsLua`, `releaseSeatsLua`) trong `seat-hold.service.js`.
+- **Lý do:** Redis thực thi Lua script đơn luồng (atomic), đảm bảo giữ nhiều ghế theo nguyên tắc all-or-nothing (không bị giữ dở dang khi trùng 1 ghế), và `releaseSeatsLua` kiểm tra `GET == bookingId` trước khi `DEL` để không xoá nhầm hold của người khác sau khi TTL hết.
+- **Đánh đổi:** `defineCommand` dùng `EVALSHA` tự động fallback `EVAL`; cần truyền số lượng `KEYS` động (`keys.length`) khi gọi.
+- **Cách kiểm chứng:** `npm run check` (19/19 tests pass, gồm `test/seat-hold.test.js`: 200 concurrent hold cùng 1 ghế → đúng 1 winner, overlap `[s1,s2]` vs `[s2,s3]` all-or-nothing, TTL tự hết hạn, và `releaseSeats` sai `bookingId` không xoá key).
