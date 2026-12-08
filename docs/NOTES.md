@@ -21,3 +21,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Prisma schema không hỗ trợ cú pháp partial unique index trực tiếp, nhưng đây là lớp bảo vệ cuối cùng ở DB để một ghế có thể có nhiều lịch sử `EXPIRED`/`CANCELLED` (`isActive = false`) nhưng tối đa chỉ 1 booking đang hoạt động (`isActive = true`).
 - **Đánh đổi:** Cần chạy `globalSetup` (`prisma migrate deploy`) trước suite test để đảm bảo `ticketrush_test` luôn đồng bộ schema và partial index.
 - **Cách kiểm chứng:** `npm run db:migrate && npm run db:seed` chạy thành công; `npm run check` (6/6 tests pass, gồm `test/db.test.js` kiểm tra P2002 khi trùng active `BookingSeat`, cho phép 1 active + 1 inactive, và seed idempotent).
+
+### T03 — Auth
+- **Quyết định:** Dùng `argon2` hash mật khẩu, JWT access token ngắn hạn (`15m`), và refresh token ngẫu nhiên 32 byte dạng `{userId}.{tokenId}.{secret}` lưu hash SHA-256 trong Redis (`refresh:{userId}:{tokenId}`).
+- **Lý do:** Lưu hash thay vì plaintext giúp lộ Redis cũng không lộ token; gắn `tokenId` vào key `refresh:used:{tokenId}` cho phép phát hiện reuse detection và huỷ toàn bộ phiên của user ngay lập tức.
+- **Đánh đổi:** Không tạo bảng `RefreshToken` trong Postgres để giảm ghi DB; đánh đổi là nếu Redis mất dữ liệu thì user phải đăng nhập lại.
+- **Cách kiểm chứng:** `npm run check` (12/12 tests pass, gồm `test/auth.test.js`: register/login/me/refresh/logout, email trùng 409, sai mật khẩu 401 chung thông báo, reuse detection huỷ toàn bộ phiên, rate limit login 429).

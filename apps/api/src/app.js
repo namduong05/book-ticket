@@ -1,6 +1,11 @@
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
 import express from 'express';
+import { env } from './config/env.js';
 import { createHttpLogger } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createAuthService } from './modules/auth/auth.service.js';
 
 /**
  * Run a promise with a hard timeout.
@@ -29,7 +34,17 @@ export function createApp({ prisma, redis }) {
   const app = express();
 
   app.use(createHttpLogger());
+  app.use(
+    cors({
+      origin: env.CORS_ORIGIN,
+      credentials: true,
+    })
+  );
+  app.use(cookieParser());
   app.use(express.json({ limit: '100kb' }));
+
+  const authService = createAuthService({ prisma, redis });
+  app.use('/api/auth', createAuthRouter({ authService, redis }));
 
   app.get('/health', async (_req, res) => {
     let postgresStatus = 'down';
