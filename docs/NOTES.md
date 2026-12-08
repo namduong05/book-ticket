@@ -15,3 +15,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Tách `createApp` khỏi `server.js` giúp test integration bằng Supertest mà không cần mở port thật, đồng thời `withTimeout(1000ms)` đảm bảo `/health` không bị treo khi Redis/Postgres mất kết nối.
 - **Đánh đổi:** Tạo `prisma/schema.prisma` tối giản (chỉ có generator + datasource) ở T01 để `PrismaClient` chạy được `SELECT 1` trong `/health`; các model sẽ được bổ sung ở T02.
 - **Cách kiểm chứng:** `npm run infra:up` khởi động Postgres + Redis; `npm run check` chạy `eslint .` và `vitest run` (3/3 test pass: health 200, 404 format chuẩn, `parseEnv` báo lỗi khi thiếu biến).
+
+### T02 — Prisma schema, migration, seed
+- **Quyết định:** Tạo partial unique index `booking_seat_active_unique` trên `"BookingSeat"("seatId") WHERE "isActive" = true` bằng SQL thô trong migration; thêm `postinstall: "prisma generate"` trong `apps/api/package.json`.
+- **Lý do:** Prisma schema không hỗ trợ cú pháp partial unique index trực tiếp, nhưng đây là lớp bảo vệ cuối cùng ở DB để một ghế có thể có nhiều lịch sử `EXPIRED`/`CANCELLED` (`isActive = false`) nhưng tối đa chỉ 1 booking đang hoạt động (`isActive = true`).
+- **Đánh đổi:** Cần chạy `globalSetup` (`prisma migrate deploy`) trước suite test để đảm bảo `ticketrush_test` luôn đồng bộ schema và partial index.
+- **Cách kiểm chứng:** `npm run db:migrate && npm run db:seed` chạy thành công; `npm run check` (6/6 tests pass, gồm `test/db.test.js` kiểm tra P2002 khi trùng active `BookingSeat`, cho phép 1 active + 1 inactive, và seed idempotent).

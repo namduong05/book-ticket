@@ -6,3 +6,90 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  SUCCEEDED
+  FAILED
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime  @default(now())
+  bookings     Booking[]
+}
+
+model Event {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  venue     String
+  startsAt  DateTime
+  createdAt DateTime  @default(now())
+  seats     Seat[]
+  bookings  Booking[]
+}
+
+model Seat {
+  id           String        @id @default(uuid()) @db.Uuid
+  eventId      String        @db.Uuid
+  label        String
+  row          String
+  number       Int
+  price        Int
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  bookingSeats BookingSeat[]
+
+  @@unique([eventId, label])
+  @@index([eventId])
+}
+
+model Booking {
+  id           String        @id @db.Uuid
+  userId       String        @db.Uuid
+  eventId      String        @db.Uuid
+  status       BookingStatus @default(PENDING)
+  totalAmount  Int
+  expiresAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  bookingSeats BookingSeat[]
+  payments     Payment[]
+
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+}
+
+model BookingSeat {
+  id        String  @id @default(uuid()) @db.Uuid
+  bookingId String  @db.Uuid
+  seatId    String  @db.Uuid
+  isActive  Boolean @default(true)
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  seat      Seat    @relation(fields: [seatId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([seatId])
+}
+
+model Payment {
+  id             String        @id @default(uuid()) @db.Uuid
+  bookingId      String        @db.Uuid
+  amount         Int
+  status         PaymentStatus
+  idempotencyKey String
+  createdAt      DateTime      @default(now())
+  booking        Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, idempotencyKey])
+}

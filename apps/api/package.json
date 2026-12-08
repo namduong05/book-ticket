@@ -8,9 +8,10 @@
     "dev:worker": "node --watch --env-file=../../.env src/worker.js",
     "start": "node src/server.js",
     "test": "vitest run",
+    "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:seed": "node prisma/seed.js"
+    "db:seed": "node --env-file=../../.env prisma/seed.js"
   },
   "dependencies": {
     "@prisma/client": "^6.6.0",

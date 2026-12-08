@@ -2,7 +2,7 @@
 ## Tasks
 - [x] T00 Bootstrap monorepo [MUST]
 - [x] T01 Docker infra + API skeleton [MUST]
-- [ ] T02 Prisma schema, migration, seed [MUST]
+- [x] T02 Prisma schema, migration, seed [MUST]
 - [ ] T03 Auth [MUST]
 - [ ] T04 Events và sơ đồ ghế (đọc) [MUST]
 - [ ] T05 Seat hold service bằng Redis Lua [MUST]
