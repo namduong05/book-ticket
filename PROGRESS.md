@@ -7,7 +7,7 @@
 - [x] T04 Events và sơ đồ ghế (đọc) [MUST]
 - [x] T05 Seat hold service bằng Redis Lua [MUST]
 - [x] T06 Tạo booking (giữ chỗ) [MUST]
-- [ ] T07 Hết hạn giữ chỗ (BullMQ) [MUST]
+- [x] T07 Hết hạn giữ chỗ (BullMQ) [MUST]
 - [ ] T08 Thanh toán idempotent [MUST]
 - [ ] T09 Huỷ booking và booking của tôi [MUST]
 - [ ] T10 Realtime Socket.IO + Redis adapter [MUST]

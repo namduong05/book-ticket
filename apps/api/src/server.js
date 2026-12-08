@@ -4,8 +4,10 @@ import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
 import { createApp } from './app.js';
+import { createExpiryQueue } from './modules/bookings/expiry.queue.js';
 
-const app = createApp({ prisma, redis });
+const expiryQueue = createExpiryQueue();
+const app = createApp({ prisma, redis, expiryQueue });
 const server = createServer(app);
 
 server.listen(env.PORT, () => {
@@ -19,6 +21,11 @@ server.listen(env.PORT, () => {
 async function shutdown(signal) {
   logger.info({ signal }, 'Shutting down gracefully');
   server.close(async () => {
+    try {
+      await expiryQueue.close();
+    } catch (err) {
+      logger.error({ err }, 'Error closing expiry queue');
+    }
     try {
       await redis.quit();
     } catch (err) {

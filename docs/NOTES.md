@@ -45,3 +45,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Nếu chỉ có Redis, mất dữ liệu Redis hoặc race sau TTL sẽ gây bán trùng. Nếu chỉ có Postgres, hàng nghìn request đồng thời sẽ đập thẳng vào DB lock. Lazy expiration xử lý trường hợp key Redis đã hết hạn nhưng worker dọn chưa chạy.
 - **Đánh đổi:** Khi Redis down (`503 SERVICE_UNAVAILABLE`), hệ thống từ chối nhận booking mới thay vì fallback hoàn toàn sang DB để bảo vệ Postgres khỏi quá tải đột biến.
 - **Cách kiểm chứng:** `npm run check` (25/25 tests pass, gồm `test/bookings.test.js`: 50 user song song cùng 1 ghế → 1×201 & 49×409, mô phỏng mất key Redis vẫn bị 409 và nhả key tạm, lazy expiration, Redis down → 503).
+
+### T07 — Hết hạn giữ chỗ (BullMQ)
+- **Quyết định:** Kết hợp BullMQ delayed job (`jobId = bookingId`, delay `TTL + 1s`) với repeatable sweeper job mỗi 60s (`sweepExpiredBookings`); cả hai dùng chung `expireBooking(id)` có `SELECT ... FOR UPDATE`.
+- **Lý do:** Delayed job nhả ghế đúng hạn ngay sau TTL; sweeper làm lưới an toàn nếu job bị mất (VD: Redis restart trước khi job chạy hoặc lỗi tạm thời). `FOR UPDATE` đảm bảo an toàn khi đua với luồng thanh toán.
+- **Đánh đổi:** Tách `worker.js` thành process riêng (`npm run dev:worker`) để không làm nặng event loop của API server và dễ scale độc lập.
+- **Cách kiểm chứng:** `npm run check` (28/28 tests pass, gồm `test/expiry.test.js`: delayed job hết hạn sau 3.8s với `HOLD_TTL_SECONDS=2`, sweeper dọn booking không có job, `expireBooking` idempotent, không expire booking `CONFIRMED`).
