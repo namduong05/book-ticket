@@ -31,3 +31,36 @@ export function createLoginRateLimiter(redis) {
     }
   };
 }
+
+const BOOKING_WINDOW_SECONDS = 60;
+const BOOKING_MAX_ATTEMPTS = 20;
+
+/**
+ * Create a Redis-backed rate limiter for POST /api/bookings per authenticated user.
+ * @param {import('ioredis').default} redis
+ * @returns {import('express').RequestHandler}
+ */
+export function createBookingRateLimiter(redis) {
+  return async (req, res, next) => {
+    try {
+      const userId = req.user?.id || req.ip || 'unknown';
+      const key = `ratelimit:booking:${userId}`;
+
+      const count = await redis.incr(key);
+      if (count === 1) {
+        await redis.expire(key, BOOKING_WINDOW_SECONDS);
+      }
+
+      if (count > BOOKING_MAX_ATTEMPTS) {
+        const ttl = await redis.ttl(key);
+        res.setHeader('Retry-After', String(ttl > 0 ? ttl : BOOKING_WINDOW_SECONDS));
+        return next(
+          new AppError('RATE_LIMITED', 429, 'Too many booking requests, please slow down')
+        );
+      }
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}

@@ -1,7 +1,9 @@
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import { env } from './config/env.js';
+import { createDocsRouter } from './docs/openapi.js';
 import { createHttpLogger } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
@@ -40,6 +42,7 @@ export function createApp({ prisma, redis, expiryQueue = {}, realtimePublisher =
   const app = express();
 
   app.use(createHttpLogger());
+  app.use(helmet());
   app.use(
     cors({
       origin: env.CORS_ORIGIN,
@@ -48,6 +51,8 @@ export function createApp({ prisma, redis, expiryQueue = {}, realtimePublisher =
   );
   app.use(cookieParser());
   app.use(express.json({ limit: '100kb' }));
+
+  app.use('/docs', createDocsRouter());
 
   const authService = createAuthService({ prisma, redis });
   app.use('/api/auth', createAuthRouter({ authService, redis }));
@@ -67,7 +72,7 @@ export function createApp({ prisma, redis, expiryQueue = {}, realtimePublisher =
     seatHoldService,
     realtimePublisher,
   });
-  app.use('/api/bookings', createBookingRouter({ bookingService, paymentService }));
+  app.use('/api/bookings', createBookingRouter({ bookingService, paymentService, redis }));
 
   app.get('/health', async (_req, res) => {
     let postgresStatus = 'down';

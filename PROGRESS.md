@@ -16,7 +16,7 @@
 - [x] T13 Frontend: checkout + booking của tôi [MUST]
 - [x] T14 Load test chứng minh không bán trùng [MUST]
 - [x] T15 Dockerfile, compose full, CI [MUST]
-- [ ] T16 Hardening và tài liệu API [NICE]
+- [x] T16 Hardening và tài liệu API [NICE]
 - [ ] T17 README, kiến trúc, tổng kết phỏng vấn [MUST]
 ## Blocked
 (trống)

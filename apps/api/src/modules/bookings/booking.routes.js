@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/auth.js';
+import { createBookingRateLimiter } from '../../middleware/rate-limit.js';
 import { validate } from '../../middleware/validate.js';
 import {
   bookingIdParamsSchema,
@@ -17,10 +18,12 @@ const uuidSchema = z.string().uuid();
  * @param {object} deps
  * @param {ReturnType<import('./booking.service.js').createBookingService>} deps.bookingService
  * @param {ReturnType<import('../payments/payment.service.js').createPaymentService>} deps.paymentService
+ * @param {import('ioredis').default} [deps.redis]
  * @returns {import('express').Router}
  */
-export function createBookingRouter({ bookingService, paymentService }) {
+export function createBookingRouter({ bookingService, paymentService, redis }) {
   const router = Router();
+  const bookingRateLimiter = redis ? createBookingRateLimiter(redis) : (_req, _res, next) => next();
 
   router.use(requireAuth);
 
@@ -61,7 +64,11 @@ export function createBookingRouter({ bookingService, paymentService }) {
     }
   });
 
-  router.post('/', validate({ body: createBookingSchema }), async (req, res, next) => {
+  router.post(
+    '/',
+    bookingRateLimiter,
+    validate({ body: createBookingSchema }),
+    async (req, res, next) => {
     try {
       const booking = await bookingService.createBooking({
         userId: req.user.id,

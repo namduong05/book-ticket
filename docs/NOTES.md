@@ -99,3 +99,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Tách `profiles: ['full']` giúp developer chạy `npm run infra:up` chỉ bật Postgres + Redis khi dev local, nhưng vẫn có thể dựng toàn bộ stack bằng `docker compose --profile full up --build`.
 - **Đánh đổi:** `worker` dùng chung image với `api` (chỉ đổi `command` và đặt `RUN_MIGRATIONS=false`) để giảm thời gian build và kích thước lưu trữ.
 - **Cách kiểm chứng:** `npm run build -w apps/web` build thành công `dist/`; `npm run check` (41/41 API tests + 8/8 Web tests) pass toàn bộ; `.github/workflows/ci.yml` cấu hình đầy đủ services `postgres` + `redis`, `npm ci`, `npm run check`, build web và build Docker image API.
+
+### T16 — Hardening và tài liệu API
+- **Quyết định:** Thêm `helmet()` cho HTTP security headers, `createBookingRateLimiter` (20 req/phút theo `userId` trên `POST /api/bookings`, trả `429 RATE_LIMITED` + header `Retry-After`), và phục vụ OpenAPI spec + Swagger UI tại `/docs/openapi.json` và `/docs`.
+- **Lý do:** Rate limit theo `userId` sau `requireAuth` ngăn một tài khoản spam giữ chỗ hàng loạt; `helmet()` bổ sung các header bảo mật mặc định (`X-Content-Type-Options: nosniff`, `X-Frame-Options`, v.v.).
+- **Đánh đổi:** Swagger UI tại `/docs` tải asset từ CDN `unpkg.com` để không phải bundle thêm package nặng vào `apps/api`.
+- **Cách kiểm chứng:** `npm run check` (44/44 API tests + 8/8 Web tests pass, gồm `test/hardening.test.js`: kiểm tra header `helmet`, `/docs` & `/docs/openapi.json` trả 200, và rate limit `POST /api/bookings` trả 429 + `Retry-After`).
