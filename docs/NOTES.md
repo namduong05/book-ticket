@@ -175,3 +175,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Đếm view trên Redis tránh ghi DB mỗi lần mở trang chi tiết; `recordMovieView` thiết kế fail-open (bắt lỗi Redis) để Redis down không làm hỏng `GET /api/movies/:slug`.
 - **Đánh đổi:** Công thức `views7d + 5 * ticketsSold7d` đơn giản, dễ giải thích nhưng chưa có suy giảm theo thời gian (time decay) nên phim chiếu lâu có thể giữ top lâu hơn phim mới.
 - **Cách kiểm chứng:** `npm run lint` pass; `vitest run test/trending.test.js` (5/5 tests pass: dedupe 5 lần mở cùng user = +1, `trendingScore` + cache hit không query DB, featured tối đa 5, `syncDailyMovieViews` idempotent, và Redis down → `GET /movies/:slug` vẫn 200).
+
+### C05 — Design system + app shell + Auth UI
+- **Quyết định:** Xây dựng bộ design tokens phong cách "rạp tối" (`--bg: #0B0D12`, `--surface: #131722`, `--accent: #F5B301`) với font `Be Vietnam Pro`; triển khai đầy đủ 13 component `ui/*`, `CityProvider` (bọc `try/catch` quanh `localStorage`), `SearchBox` (debounce 300ms + điều hướng bàn phím), `Navbar`, `Footer`, `NotFoundPage`, và `/__ui` (chỉ dev).
+- **Lý do:** Tách `ui/*` thành các primitive nhỏ giúp các trang C06–C11 dùng chung nhất quán, đảm bảo tương phản AA và kích thước nút tối thiểu 44px trên mobile.
+- **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt ở 3 viewport; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
+- **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (12/12 tests pass, gồm `test/ui-components.test.jsx`: `RatingStars` chuột + bàn phím, `Modal` đóng bằng `Esc` và trả focus, `CitySelect` an toàn khi `localStorage` lỗi, `SearchBox` debounce 300ms); `npm run build -w apps/web` pass.

@@ -1,56 +1,71 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './lib/auth.jsx';
-import { BookingsPage } from './pages/BookingsPage.jsx';
-import { CheckoutPage } from './pages/CheckoutPage.jsx';
-import { EventDetailPage } from './pages/EventDetailPage.jsx';
-import { EventsPage } from './pages/EventsPage.jsx';
+import { CityProvider } from './lib/city.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
+import { UiShowcasePage } from './pages/UiShowcasePage.jsx';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: false,
+      staleTime: 30_000,
+      retry: 1,
       refetchOnWindowFocus: false,
     },
   },
 });
 
+function Placeholder({ title }) {
+  return (
+    <div className="rounded-[16px] border border-[#262C3F] bg-[#131722] p-6 text-sm text-[#9AA3B8]">
+      {title}
+    </div>
+  );
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route element={<Layout />}>
-              <Route path="/" element={<Navigate to="/events" replace />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/events" element={<EventsPage />} />
-              <Route path="/events/:id" element={<EventDetailPage />} />
-              <Route
-                path="/checkout/:bookingId"
-                element={
-                  <ProtectedRoute>
-                    <CheckoutPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/bookings"
-                element={
-                  <ProtectedRoute>
-                    <BookingsPage />
-                  </ProtectedRoute>
-                }
-              />
-            </Route>
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
+      <CityProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route path="/" element={<Placeholder title="Trang chủ (C06)" />} />
+                <Route path="/movies" element={<Placeholder title="Danh sách phim (C07)" />} />
+                <Route path="/movies/:slug" element={<Placeholder title="Chi tiết phim (C08)" />} />
+                <Route path="/cinemas" element={<Placeholder title="Danh sách rạp (C09)" />} />
+                <Route path="/cinemas/:slug" element={<Placeholder title="Chi tiết rạp (C09)" />} />
+                <Route path="/showtimes/:id" element={<Placeholder title="Chọn ghế (C10)" />} />
+                <Route
+                  path="/checkout/:bookingId"
+                  element={
+                    <ProtectedRoute>
+                      <Placeholder title="Thanh toán (C10)" />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/tickets"
+                  element={
+                    <ProtectedRoute>
+                      <Placeholder title="Vé của tôi (C11)" />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                {import.meta.env.DEV && <Route path="/__ui" element={<UiShowcasePage />} />}
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </CityProvider>
     </QueryClientProvider>
   );
 }

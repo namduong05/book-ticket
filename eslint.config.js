@@ -55,6 +55,7 @@ export default [
         Response: 'readonly',
         crypto: 'readonly',
         localStorage: 'readonly',
+        Storage: 'readonly',
         navigator: 'readonly',
         FormData: 'readonly',
         AbortController: 'readonly',
