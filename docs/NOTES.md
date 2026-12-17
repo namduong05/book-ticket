@@ -169,3 +169,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Dùng `increment`/`decrement` trong transaction tránh race condition so với việc đọc `AVG` rồi ghi đè; `P2002` từ unique constraint tự động rollback transaction nên `ratingCount` không bao giờ bị tăng lệch.
 - **Đánh đổi:** `summary` khi liệt kê review được tính từ `groupBy` trên các review `isHidden = false` để review bị ẩn không ảnh hưởng số liệu hiển thị công khai.
 - **Cách kiểm chứng:** `npm run lint` pass; `vitest run test/reviews.test.js` (3/3 tests pass: 403 khi chưa xem hoặc suất chưa kết thúc, 20 request song song chỉ 1 thành công và `ratingSum`/`ratingCount` nhất quán khi tạo/sửa/xoá, review ẩn không xuất hiện).
+
+### C04 — Lượt xem, xu hướng, phim nổi bật
+- **Quyết định:** Đếm view chống lặp bằng Redis `SET mv:seen:{movieId}:{viewerKey} 1 EX VIEW_DEDUPE_SECONDS NX` + pipeline `INCR mv:views:{movieId}:{YYYYMMDD}` (TTL 9 ngày); tính `trendingScore = views7d + 5 * ticketsSold7d` (1 query Postgres nhóm `BookingSeat` `CONFIRMED` 7 ngày + 1 `MGET` Redis) và cache `cache:movies:trending:{limit}` trong `TRENDING_CACHE_SECONDS` (60s); `syncDailyMovieViews` upsert idempotent vào `MovieDailyStat`.
+- **Lý do:** Đếm view trên Redis tránh ghi DB mỗi lần mở trang chi tiết; `recordMovieView` thiết kế fail-open (bắt lỗi Redis) để Redis down không làm hỏng `GET /api/movies/:slug`.
+- **Đánh đổi:** Công thức `views7d + 5 * ticketsSold7d` đơn giản, dễ giải thích nhưng chưa có suy giảm theo thời gian (time decay) nên phim chiếu lâu có thể giữ top lâu hơn phim mới.
+- **Cách kiểm chứng:** `npm run lint` pass; `vitest run test/trending.test.js` (5/5 tests pass: dedupe 5 lần mở cùng user = +1, `trendingScore` + cache hit không query DB, featured tối đa 5, `syncDailyMovieViews` idempotent, và Redis down → `GET /movies/:slug` vẫn 200).

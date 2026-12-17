@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import { seatPrice } from '../bookings/pricing.js';
@@ -513,6 +514,161 @@ export function createCatalogService({ prisma, redis }) {
           status,
         };
       });
+    },
+
+    /**
+     * Record a deduplicated movie view in Redis (fail-open).
+     * @param {string} movieId
+     * @param {string} viewerIdentifier
+     */
+    async recordMovieView(movieId, viewerIdentifier) {
+      try {
+        const viewerKey = createHash('sha256').update(viewerIdentifier).digest('hex').slice(0, 16);
+        const seenKey = `mv:seen:${movieId}:${viewerKey}`;
+        const setOk = await redis.set(seenKey, '1', 'EX', env.VIEW_DEDUPE_SECONDS, 'NX');
+        if (setOk === 'OK') {
+          const dayKey = todayDateStrVN().replaceAll('-', '');
+          const viewsKey = `mv:views:${movieId}:${dayKey}`;
+          await redis
+            .pipeline()
+            .incr(viewsKey)
+            .expire(viewsKey, 9 * 24 * 60 * 60)
+            .exec();
+        }
+      } catch {
+        // Fail open: do not break movie detail if Redis is down
+      }
+    },
+
+    /**
+     * Get top trending movies over the last 7 days: score = views7d + 5 * ticketsSold7d.
+     * @param {{ limit?: number }} [opts]
+     */
+    async getTrendingMovies({ limit = 10 } = {}) {
+      const cacheKey = `cache:movies:trending:${limit}`;
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) {
+          return JSON.parse(cached);
+        }
+      } catch {
+        // Fail open
+      }
+
+      const movies = await prisma.movie.findMany({
+        orderBy: { releaseDate: 'desc' },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          originalTitle: true,
+          durationMin: true,
+          genres: true,
+          ageRating: true,
+          releaseDate: true,
+          posterUrl: true,
+          backdropUrl: true,
+          ratingSum: true,
+          ratingCount: true,
+        },
+      });
+
+      if (movies.length === 0) return [];
+
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const soldRows = await prisma.$queryRaw`
+        SELECT s."movieId", COUNT(bs.id)::int AS sold
+        FROM "BookingSeat" bs
+        JOIN "Booking" b ON b.id = bs."bookingId"
+        JOIN "Showtime" s ON s.id = bs."showtimeId"
+        WHERE b.status = 'CONFIRMED' AND b."createdAt" >= ${sevenDaysAgo}
+        GROUP BY s."movieId"
+      `;
+      const soldMap = new Map(soldRows.map((r) => [r.movieId, Number(r.sold)]));
+
+      const dayKeys = [];
+      for (let i = 0; i < 7; i += 1) {
+        const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+        dayKeys.push(todayDateStrVN(d).replaceAll('-', ''));
+      }
+
+      const viewKeys = [];
+      for (const m of movies) {
+        for (const dk of dayKeys) {
+          viewKeys.push(`mv:views:${m.id}:${dk}`);
+        }
+      }
+
+      const viewsMap = new Map();
+      try {
+        const vals = viewKeys.length > 0 ? await redis.mget(...viewKeys) : [];
+        let idx = 0;
+        for (const m of movies) {
+          let sum = 0;
+          for (let d = 0; d < dayKeys.length; d += 1) {
+            sum += Number(vals[idx] || 0);
+            idx += 1;
+          }
+          viewsMap.set(m.id, sum);
+        }
+      } catch {
+        // Fail open
+      }
+
+      const scored = movies.map((m) => {
+        const views7d = viewsMap.get(m.id) || 0;
+        const ticketsSold7d = soldMap.get(m.id) || 0;
+        const trendingScore = views7d + 5 * ticketsSold7d;
+        return {
+          ...m,
+          ratingAvg: m.ratingCount > 0 ? Number((m.ratingSum / m.ratingCount).toFixed(1)) : 0,
+          views7d,
+          ticketsSold7d,
+          trendingScore,
+        };
+      });
+
+      scored.sort((a, b) => {
+        if (b.trendingScore !== a.trendingScore) return b.trendingScore - a.trendingScore;
+        return new Date(b.releaseDate).getTime() - new Date(a.releaseDate).getTime();
+      });
+
+      const result = scored.slice(0, limit);
+      try {
+        await redis.set(cacheKey, JSON.stringify(result), 'EX', env.TRENDING_CACHE_SECONDS);
+      } catch {
+        // Fail open
+      }
+      return result;
+    },
+
+    /**
+     * Idempotently sync today's Redis movie views into MovieDailyStat.
+     */
+    async syncDailyMovieViews() {
+      const todayStr = todayDateStrVN();
+      const dayKey = todayStr.replaceAll('-', '');
+      const dateUtc = new Date(`${todayStr}T00:00:00.000Z`);
+
+      const movies = await prisma.movie.findMany({ select: { id: true } });
+      if (movies.length === 0) return 0;
+
+      const keys = movies.map((m) => `mv:views:${m.id}:${dayKey}`);
+      const vals = await redis.mget(...keys);
+
+      let synced = 0;
+      for (let i = 0; i < movies.length; i += 1) {
+        const views = Number(vals[i] || 0);
+        if (views > 0) {
+          await prisma.movieDailyStat.upsert({
+            where: { movieId_date: { movieId: movies[i].id, date: dateUtc } },
+            update: { views },
+            create: { movieId: movies[i].id, date: dateUtc, views },
+          });
+          synced += 1;
+        }
+      }
+      return synced;
     },
   };
 }

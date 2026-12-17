@@ -4,6 +4,9 @@ import { validate } from '../../middleware/validate.js';
 
 const slugParamsSchema = z.object({ slug: z.string().min(1) });
 const idParamsSchema = z.object({ id: z.string().uuid() });
+const trendingQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(10),
+});
 const dateQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   city: z.string().min(1).optional(),
@@ -76,9 +79,19 @@ export function createCatalogRouters({ catalogService }) {
       next(err);
     }
   });
+  moviesRouter.get('/trending', validate({ query: trendingQuerySchema }), async (req, res, next) => {
+    try {
+      const movies = await catalogService.getTrendingMovies({ limit: req.validatedQuery.limit });
+      res.status(200).json({ movies });
+    } catch (err) {
+      next(err);
+    }
+  });
   moviesRouter.get('/:slug', validate({ params: slugParamsSchema }), async (req, res, next) => {
     try {
       const movie = await catalogService.getMovieBySlug(req.params.slug);
+      const viewerId = req.user?.id || req.ip || 'anonymous';
+      await catalogService.recordMovieView(movie.id, viewerId);
       res.status(200).json({ movie });
     } catch (err) {
       next(err);
