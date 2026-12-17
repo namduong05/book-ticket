@@ -11,7 +11,7 @@
 - [x] T08 Thanh toán idempotent [MUST]
 - [x] T09 Huỷ booking và vé của tôi [MUST]
 - [x] T10 Realtime Socket.IO + Redis adapter [MUST]
-- [ ] C03 Review có điều kiện [MUST]
+- [x] C03 Review có điều kiện [MUST]
 - [ ] C04 Lượt xem, xu hướng, phim nổi bật [MUST]
 - [x] T14 Load test chứng minh không bán trùng [MUST]
 - [ ] C05 Design system + app shell + Auth UI (thay T11) [MUST]

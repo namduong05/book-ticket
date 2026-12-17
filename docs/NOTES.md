@@ -163,3 +163,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Nếu dùng `date(startsAt)` trong SQL sẽ sai lệch 7 tiếng so với múi giờ Việt Nam (suất `00:10+07:00` bị tính vào ngày hôm trước theo UTC). Tham số hoá `$queryRaw` ngăn SQL injection khi `q` chứa ký tự đặc biệt (`%';--`).
 - **Đánh đổi:** `availableSeats` trên danh sách lịch chiếu tính gần đúng bằng tổng ghế phòng trừ `BookingSeat` active trong DB (không trừ hold tạm trên Redis) để tránh phải `MGET` hàng trăm suất cùng lúc.
 - **Cách kiểm chứng:** `npm run lint` pass; `vitest run test/catalog.test.js` (6/6 tests pass: cities/cinemas, `now_showing`/`coming_soon`/ended, tìm kiếm không dấu `than chet`, ranh giới múi giờ `23:30` vs `00:10` VN, `MGET` 1 lần cho `/showtimes/:id/seats`, và 404).
+
+### C03 — Review có điều kiện
+- **Quyết định:** Kiểm tra điều kiện review ở server (`Booking.status = 'CONFIRMED'` và `Showtime.endsAt < now`, client không gửi `bookingId`), cập nhật `Movie.ratingSum` / `ratingCount` bằng `increment`/`decrement` trong cùng transaction với `Review` create/update/delete, và dùng `@@unique([userId, movieId])` để chống trùng khi gửi song song.
+- **Lý do:** Dùng `increment`/`decrement` trong transaction tránh race condition so với việc đọc `AVG` rồi ghi đè; `P2002` từ unique constraint tự động rollback transaction nên `ratingCount` không bao giờ bị tăng lệch.
+- **Đánh đổi:** `summary` khi liệt kê review được tính từ `groupBy` trên các review `isHidden = false` để review bị ẩn không ảnh hưởng số liệu hiển thị công khai.
+- **Cách kiểm chứng:** `npm run lint` pass; `vitest run test/reviews.test.js` (3/3 tests pass: 403 khi chưa xem hoặc suất chưa kết thúc, 20 request song song chỉ 1 thành công và `ratingSum`/`ratingCount` nhất quán khi tạo/sửa/xoá, review ẩn không xuất hiện).

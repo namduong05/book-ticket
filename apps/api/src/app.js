@@ -14,6 +14,8 @@ import { createSeatHoldService } from './modules/bookings/seat-hold.service.js';
 import { createCatalogRouters } from './modules/catalog/catalog.routes.js';
 import { createCatalogService } from './modules/catalog/catalog.service.js';
 import { createPaymentService } from './modules/payments/payment.service.js';
+import { createReviewRouters } from './modules/reviews/review.routes.js';
+import { createReviewService } from './modules/reviews/review.service.js';
 
 /**
  * Run a promise with a hard timeout.
@@ -65,6 +67,14 @@ export function createApp({ prisma, redis, expiryQueue = {}, realtimePublisher =
   app.use('/api/cinemas', cinemasRouter);
   app.use('/api/movies', moviesRouter);
   app.use('/api/showtimes', showtimesRouter);
+
+  const reviewService = createReviewService({ prisma });
+  const { movieReviewsRouter, featuredReviewsRouter } = createReviewRouters({
+    reviewService,
+    redis,
+  });
+  app.use('/api/movies/:slug/reviews', movieReviewsRouter);
+  app.use('/api/reviews', featuredReviewsRouter);
 
   const seatHoldService = createSeatHoldService({ redis });
   const bookingService = createBookingService({
