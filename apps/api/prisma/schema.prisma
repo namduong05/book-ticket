@@ -7,6 +7,37 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AgeRating {
+  P
+  K
+  T13
+  T16
+  T18
+}
+
+enum HallFormat {
+  TWO_D
+  THREE_D
+  IMAX
+  FOUR_DX
+}
+
+enum SeatType {
+  STANDARD
+  VIP
+  COUPLE
+}
+
+enum ShowtimeStatus {
+  SCHEDULED
+  CANCELLED
+}
+
 enum BookingStatus {
   PENDING
   CONFIRMED
@@ -24,62 +55,145 @@ model User {
   email        String    @unique
   passwordHash String
   name         String
+  displayName  String    @default("")
+  role         Role      @default(USER)
   createdAt    DateTime  @default(now())
   bookings     Booking[]
+  reviews      Review[]
 }
 
-model Event {
-  id        String    @id @default(uuid()) @db.Uuid
+model City {
+  id      String   @id @default(uuid()) @db.Uuid
+  name    String
+  slug    String   @unique
+  cinemas Cinema[]
+}
+
+model Cinema {
+  id           String   @id @default(uuid()) @db.Uuid
+  cityId       String   @db.Uuid
+  name         String
+  slug         String   @unique
+  address      String
+  district     String
+  phone        String
+  description  String
+  amenities    String[]
+  openingHours String
+  imageUrl     String
+  latitude     Float?
+  longitude    Float?
+  city         City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  halls        Hall[]
+
+  @@index([cityId])
+}
+
+model Hall {
+  id        String     @id @default(uuid()) @db.Uuid
+  cinemaId  String     @db.Uuid
   name      String
-  venue     String
-  startsAt  DateTime
-  createdAt DateTime  @default(now())
+  format    HallFormat
+  rowCount  Int
+  colCount  Int
+  cinema    Cinema     @relation(fields: [cinemaId], references: [id], onDelete: Cascade)
   seats     Seat[]
-  bookings  Booking[]
+  showtimes Showtime[]
+
+  @@unique([cinemaId, name])
 }
 
 model Seat {
   id           String        @id @default(uuid()) @db.Uuid
-  eventId      String        @db.Uuid
+  hallId       String        @db.Uuid
   label        String
   row          String
   number       Int
-  price        Int
-  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  type         SeatType      @default(STANDARD)
+  hall         Hall          @relation(fields: [hallId], references: [id], onDelete: Cascade)
   bookingSeats BookingSeat[]
 
-  @@unique([eventId, label])
-  @@index([eventId])
+  @@unique([hallId, label])
+  @@index([hallId])
+}
+
+model Movie {
+  id            String           @id @default(uuid()) @db.Uuid
+  slug          String           @unique
+  title         String
+  originalTitle String?
+  synopsis      String
+  durationMin   Int
+  genres        String[]
+  ageRating     AgeRating
+  releaseDate   DateTime         @db.Date
+  language      String
+  director      String
+  cast          String[]
+  posterUrl     String
+  backdropUrl   String
+  trailerUrl    String?
+  isFeatured    Boolean          @default(false)
+  featuredOrder Int?
+  ratingSum     Int              @default(0)
+  ratingCount   Int              @default(0)
+  showtimes     Showtime[]
+  reviews       Review[]
+  dailyStats    MovieDailyStat[]
+
+  @@index([releaseDate])
+}
+
+model Showtime {
+  id           String         @id @default(uuid()) @db.Uuid
+  movieId      String         @db.Uuid
+  hallId       String         @db.Uuid
+  startsAt     DateTime
+  endsAt       DateTime
+  audio        String
+  basePrice    Int
+  status       ShowtimeStatus @default(SCHEDULED)
+  movie        Movie          @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  hall         Hall           @relation(fields: [hallId], references: [id], onDelete: Cascade)
+  bookings     Booking[]
+  bookingSeats BookingSeat[]
+
+  @@index([movieId, startsAt])
+  @@index([hallId, startsAt])
 }
 
 model Booking {
   id           String        @id @db.Uuid
   userId       String        @db.Uuid
-  eventId      String        @db.Uuid
+  showtimeId   String        @db.Uuid
   status       BookingStatus @default(PENDING)
   totalAmount  Int
   expiresAt    DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  showtime     Showtime      @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
   bookingSeats BookingSeat[]
   payments     Payment[]
+  review       Review?
 
   @@index([userId, createdAt])
   @@index([status, expiresAt])
 }
 
 model BookingSeat {
-  id        String  @id @default(uuid()) @db.Uuid
-  bookingId String  @db.Uuid
-  seatId    String  @db.Uuid
-  isActive  Boolean @default(true)
-  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  seat      Seat    @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  id         String   @id @default(uuid()) @db.Uuid
+  bookingId  String   @db.Uuid
+  showtimeId String   @db.Uuid
+  seatId     String   @db.Uuid
+  price      Int
+  isActive   Boolean  @default(true)
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  showtime   Showtime @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+  seat       Seat     @relation(fields: [seatId], references: [id], onDelete: Cascade)
 
   @@index([bookingId])
-  @@index([seatId])
+  @@index([showtimeId, seatId])
 }
 
 model Payment {
@@ -92,4 +206,33 @@ model Payment {
   booking        Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@unique([bookingId, idempotencyKey])
+}
+
+model Review {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  movieId   String   @db.Uuid
+  bookingId String   @unique @db.Uuid
+  rating    Int
+  title     String?
+  content   String
+  isHidden  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+  @@index([movieId, createdAt])
+  @@index([movieId, rating])
+}
+
+model MovieDailyStat {
+  movieId String   @db.Uuid
+  date    DateTime @db.Date
+  views   Int      @default(0)
+  movie   Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@id([movieId, date])
 }

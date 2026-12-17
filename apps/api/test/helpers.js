@@ -5,6 +5,6 @@ import { prisma } from '../src/lib/prisma.js';
  */
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "Payment", "BookingSeat", "Booking", "Seat", "Event", "User" RESTART IDENTITY CASCADE'
+    'TRUNCATE TABLE "MovieDailyStat", "Review", "Payment", "BookingSeat", "Booking", "Showtime", "Seat", "Hall", "Cinema", "City", "Movie", "User" RESTART IDENTITY CASCADE'
   );
 }

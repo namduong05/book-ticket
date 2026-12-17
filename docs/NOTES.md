@@ -151,3 +151,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 13. **Với 100.000 ghế và 10.000 request/giây, nút thắt cổ chai ở đâu và sẽ tối ưu thế nào?**
     - Nút thắt: (1) `MGET` 100.000 key và payload JSON lớn ở `GET /seats`; (2) kết nối & ghi Postgres khi nhiều request hợp lệ cùng lúc.
     - Tối ưu: chia sơ đồ ghế theo khu vực (zone/section) + cache CDN/Redis cho phần tĩnh; sharding Redis theo `eventId`; dùng PgBouncer pool kết nối Postgres; tách đọc/ghi (read replica) và đẩy thanh toán sang mô hình bất đồng bộ (webhook).
+
+### C01 — Schema rạp phim + exclusion constraint + seed
+- **Quyết định:** Tạo migration mới `20261217050700_cinema_domain` (không sửa migration cũ) chuyển từ `Event/Seat` sang `City/Cinema/Hall/Seat/Movie/Showtime/Review/MovieDailyStat`; dùng `tsrange("startsAt", "endsAt")` cho `showtime_no_overlap` (`EXCLUDE USING gist`) vì cột Prisma `DateTime` là `TIMESTAMP(3)` (UTC); quy ước hàng cuối mỗi phòng là ghế đôi `COUPLE` chiếm 2 cột (`colCount / 2` ghế).
+- **Lý do:** `tsrange` trên `TIMESTAMP(3)` là `IMMUTABLE` (còn `tstzrange` trên `TIMESTAMP(3)` bị Postgres coi là `STABLE` nên không dùng được trong `EXCLUDE USING gist`); `booking_seat_active_unique` đổi sang `("showtimeId", "seatId") WHERE "isActive" = true` để cùng một ghế vật lý đặt được độc lập ở các suất khác nhau.
+- **Đánh đổi:** Migration `cinema_domain` truncate dữ liệu demo cũ (`Event/Seat`) trước khi alter bảng; `scripts/generate-posters.js` sinh 28 ảnh SVG nội bộ vào `apps/web/public/seed/` để tránh vấn đề bản quyền.
+- **Cách kiểm chứng:** `npm run db:seed` chạy 2 lần liên tiếp idempotent; `npm run lint` pass; `vitest run test/db.test.js` (5/5 tests pass: `seatPrice()`, exclusion constraint chống chồng suất, partial unique `(showtimeId, seatId)`, `CHECK` rating 1–5, và seed idempotent).
