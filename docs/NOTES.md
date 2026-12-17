@@ -199,3 +199,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Whitelist URL YouTube embed ngăn chặn XSS/iframe độc hại từ dữ liệu bên ngoài; `ShowtimeButton` disable suất có `bookable: false` hoặc `availableSeats === 0`.
 - **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
 - **Cách kiểm chứng:** `npm run lint` pass; `vitest run test/movie-detail.test.jsx` (2/2 tests pass: `ShowtimeButton` disable và nhãn độ đầy, chặn URL trailer không phải YouTube, đổi ngày gọi lại API, hiện nút viết đánh giá theo `eligibility`); `npm run build -w apps/web` pass.
+
+### C09 — Giới thiệu rạp: danh sách + chi tiết
+- **Quyết định:** Trang `/cinemas` dùng `useCity()` kết hợp chip lọc ("Tất cả", "TP.HCM", "Hà Nội"); trang `/cinemas/:slug` hiển thị thông tin rạp, liên kết Google Maps từ toạ độ (`https://www.google.com/maps?q=lat,lng`), bảng phòng chiếu, và lịch chiếu theo phim với bộ chọn 7 ngày.
+- **Lý do:** Dùng liên kết mở Google Maps thay vì nhúng SDK bản đồ bên thứ ba giúp giữ bundle nhẹ và không cần API key Google Maps.
+- **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
+- **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (21/21 tests pass, gồm `test/cinemas.test.jsx`: lọc thành phố, hiển thị bảng phòng chiếu, link Google Maps đúng toạ độ, và `EmptyState` khi ngày không có suất); `npm run build -w apps/web` pass.

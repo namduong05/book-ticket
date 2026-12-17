@@ -4,6 +4,8 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './lib/auth.jsx';
 import { CityProvider } from './lib/city.jsx';
+import { CinemaDetailPage } from './pages/CinemaDetailPage.jsx';
+import { CinemasPage } from './pages/CinemasPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { MovieDetailPage } from './pages/MovieDetailPage.jsx';
@@ -41,8 +43,8 @@ export function App() {
                 <Route path="/" element={<HomePage />} />
                 <Route path="/movies" element={<MoviesPage />} />
                 <Route path="/movies/:slug" element={<MovieDetailPage />} />
-                <Route path="/cinemas" element={<Placeholder title="Danh sách rạp (C09)" />} />
-                <Route path="/cinemas/:slug" element={<Placeholder title="Chi tiết rạp (C09)" />} />
+                <Route path="/cinemas" element={<CinemasPage />} />
+                <Route path="/cinemas/:slug" element={<CinemaDetailPage />} />
                 <Route path="/showtimes/:id" element={<Placeholder title="Chọn ghế (C10)" />} />
                 <Route
                   path="/checkout/:bookingId"
