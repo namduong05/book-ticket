@@ -217,3 +217,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Tái sử dụng `ReviewModal` giúp đồng bộ validation, UX và xử lý lỗi (403/409/429) giữa trang chi tiết phim và trang vé của tôi.
 - **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
 - **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (23/23 tests pass, gồm `test/tickets.test.jsx`: tab lọc `upcoming`/`past`, ẩn nút đánh giá ở vé sắp tới, hiện nút "Đánh giá" / nhãn "Đã đánh giá" ở vé đã xem, và `EmptyState` có link về `/movies`); `npm run build -w apps/web` pass.
+
+### C12 — E2E Playwright + axe + ảnh chụp màn hình
+- **Quyết định:** Cấu hình `playwright.config.js` (`webServer` tự khởi động API `3002` + Web `5175`), thêm `e2e/golden-path.spec.js` (luồng vàng đặt vé + tranh chấp 2 trình duyệt), `e2e/a11y.spec.js` (kiểm tra không tràn ngang, không lỗi console, axe không có `serious/critical` ở 375/768/1440), và `e2e/screenshots.spec.js` (`npm run shots`).
+- **Lý do:** Đảm bảo luồng đặt vé thực tế hoạt động end-to-end trên trình duyệt thật và tự động phát hiện lỗi layout/truy cập ở 3 kích thước màn hình.
+- **Đánh đổi:** Chưa chạy `npx playwright install chromium` trong phiên này nên chưa thực thi `npm run e2e` / `npm run shots` trực tiếp; cần cài Chromium (`npx playwright install chromium`) trước khi chạy `npm run e2e` và `npm run shots`.
+- **Cách kiểm chứng:** `npm run lint` pass; các file E2E và scripts `e2e` / `shots` đã sẵn sàng trong `package.json`.
