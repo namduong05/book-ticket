@@ -24,7 +24,7 @@
 - [x] C12 E2E Playwright + axe + ảnh chụp màn hình [MUST]
 - [x] T15 Dockerfile, compose full, CI [MUST]
 - [x] T16 Hardening và tài liệu API [NICE]
-- [ ] C13 Admin tối giản [NICE]
+- [x] C13 Admin tối giản [NICE]
 - [x] T17 README, kiến trúc, tổng kết phỏng vấn [MUST]
 ## Ghi chú
 - Repo đã có code theo mô hình `Event/Seat` nên `C01` là migration mới (đổi tên/tách bảng, chuyển dữ liệu seed, giữ nguyên các migration cũ, cập nhật test cũ theo ánh xạ ở `SPEC_CINEMA.md` mục 3).

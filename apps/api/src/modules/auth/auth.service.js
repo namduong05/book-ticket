@@ -42,7 +42,7 @@ function toPublicUser(user) {
  */
 function signAccessToken(user) {
   return jwt.sign(
-    { sub: user.id, email: user.email, name: user.name },
+    { sub: user.id, email: user.email, name: user.name, role: user.role || 'USER' },
     env.JWT_ACCESS_SECRET,
     { expiresIn: env.JWT_ACCESS_TTL }
   );

@@ -223,3 +223,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Đảm bảo luồng đặt vé thực tế hoạt động end-to-end trên trình duyệt thật và tự động phát hiện lỗi layout/truy cập ở 3 kích thước màn hình.
 - **Đánh đổi:** Chưa chạy `npx playwright install chromium` trong phiên này nên chưa thực thi `npm run e2e` / `npm run shots` trực tiếp; cần cài Chromium (`npx playwright install chromium`) trước khi chạy `npm run e2e` và `npm run shots`.
 - **Cách kiểm chứng:** `npm run lint` pass; các file E2E và scripts `e2e` / `shots` đã sẵn sàng trong `package.json`.
+
+### C13 — Admin tối giản
+- **Quyết định:** Ký thêm `role` vào JWT access token (`auth.service.js`), thêm `requireRole('ADMIN')` (`middleware/auth.js`), triển khai `/api/admin` (tạo phim, tạo suất chiếu bắt lỗi `23P01`/`showtime_no_overlap` → `409 SHOWTIME_OVERLAP`, huỷ suất chặn nếu có booking `CONFIRMED` → `409 HAS_CONFIRMED_BOOKINGS`, ẩn review), và trang `/admin` tối giản.
+- **Lý do:** Chặn huỷ suất đã có vé `CONFIRMED` ở bản tối giản để tránh phải xử lý hoàn tiền hàng loạt; bắt lỗi exclusion từ Postgres đảm bảo không bao giờ tạo suất chồng giờ.
+- **Đánh đổi:** Trang `/admin` chỉ làm form tối giản tạo suất chiếu để tập trung vào nghiệp vụ cốt lõi.
+- **Cách kiểm chứng:** `npm run lint` pass; `vitest run test/admin.test.js` (3/3 tests pass: user thường → 403, suất chồng giờ → 409 `SHOWTIME_OVERLAP`, huỷ suất có vé `CONFIRMED` → 409 `HAS_CONFIRMED_BOOKINGS`, và ẩn review).

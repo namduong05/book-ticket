@@ -24,9 +24,24 @@ export function requireAuth(req, _res, next) {
       id: payload.sub,
       email: payload.email,
       name: payload.name,
+      role: payload.role || 'USER',
     };
     return next();
   } catch {
     return next(new AppError('UNAUTHORIZED', 401, 'Invalid or expired access token'));
   }
+}
+
+/**
+ * Require authenticated user to have a specific role.
+ * @param {string} role
+ * @returns {import('express').RequestHandler}
+ */
+export function requireRole(role) {
+  return (req, _res, next) => {
+    if (!req.user || req.user.role !== role) {
+      return next(new AppError('FORBIDDEN', 403, 'Insufficient permissions'));
+    }
+    return next();
+  };
 }

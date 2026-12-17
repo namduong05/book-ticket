@@ -4,6 +4,7 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './lib/auth.jsx';
 import { CityProvider } from './lib/city.jsx';
+import { AdminPage } from './pages/AdminPage.jsx';
 import { CheckoutPage } from './pages/CheckoutPage.jsx';
 import { CinemaDetailPage } from './pages/CinemaDetailPage.jsx';
 import { CinemasPage } from './pages/CinemasPage.jsx';
@@ -76,6 +77,14 @@ export function App() {
                 />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
+                <Route
+                  path="/admin"
+                  element={
+                    <ProtectedRoute>
+                      <AdminPage />
+                    </ProtectedRoute>
+                  }
+                />
                 {import.meta.env.DEV && <Route path="/__ui" element={<UiShowcasePage />} />}
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

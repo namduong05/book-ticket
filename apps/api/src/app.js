@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { createDocsRouter } from './docs/openapi.js';
 import { createHttpLogger } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { createAdminRouter } from './modules/admin/admin.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
 import { createBookingRouter } from './modules/bookings/booking.routes.js';
@@ -75,6 +76,7 @@ export function createApp({ prisma, redis, expiryQueue = {}, realtimePublisher =
   });
   app.use('/api/movies/:slug/reviews', movieReviewsRouter);
   app.use('/api/reviews', featuredReviewsRouter);
+  app.use('/api/admin', createAdminRouter({ prisma }));
 
   const seatHoldService = createSeatHoldService({ redis });
   const bookingService = createBookingService({
