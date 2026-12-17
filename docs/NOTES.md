@@ -157,3 +157,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** `tsrange` trên `TIMESTAMP(3)` là `IMMUTABLE` (còn `tstzrange` trên `TIMESTAMP(3)` bị Postgres coi là `STABLE` nên không dùng được trong `EXCLUDE USING gist`); `booking_seat_active_unique` đổi sang `("showtimeId", "seatId") WHERE "isActive" = true` để cùng một ghế vật lý đặt được độc lập ở các suất khác nhau.
 - **Đánh đổi:** Migration `cinema_domain` truncate dữ liệu demo cũ (`Event/Seat`) trước khi alter bảng; `scripts/generate-posters.js` sinh 28 ảnh SVG nội bộ vào `apps/web/public/seed/` để tránh vấn đề bản quyền.
 - **Cách kiểm chứng:** `npm run db:seed` chạy 2 lần liên tiếp idempotent; `npm run lint` pass; `vitest run test/db.test.js` (5/5 tests pass: `seatPrice()`, exclusion constraint chống chồng suất, partial unique `(showtimeId, seatId)`, `CHECK` rating 1–5, và seed idempotent).
+
+### C02 — Catalog API (phim, rạp, lịch chiếu, ghế theo suất)
+- **Quyết định:** Dùng `Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })` và `vnDateRangeUtc(date)` (`T00:00:00+07:00`) để lọc suất chiếu theo ngày Việt Nam; tìm kiếm không dấu qua `immutable_unaccent(lower("title")) LIKE ...` bằng `$queryRaw` tham số hoá; cache-aside Redis 60s cho `GET /api/movies` (fail-open).
+- **Lý do:** Nếu dùng `date(startsAt)` trong SQL sẽ sai lệch 7 tiếng so với múi giờ Việt Nam (suất `00:10+07:00` bị tính vào ngày hôm trước theo UTC). Tham số hoá `$queryRaw` ngăn SQL injection khi `q` chứa ký tự đặc biệt (`%';--`).
+- **Đánh đổi:** `availableSeats` trên danh sách lịch chiếu tính gần đúng bằng tổng ghế phòng trừ `BookingSeat` active trong DB (không trừ hold tạm trên Redis) để tránh phải `MGET` hàng trăm suất cùng lúc.
+- **Cách kiểm chứng:** `npm run lint` pass; `vitest run test/catalog.test.js` (6/6 tests pass: cities/cinemas, `now_showing`/`coming_soon`/ended, tìm kiếm không dấu `than chet`, ranh giới múi giờ `23:30` vs `00:10` VN, `MGET` 1 lần cho `/showtimes/:id/seats`, và 404).

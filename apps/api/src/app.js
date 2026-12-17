@@ -11,8 +11,8 @@ import { createAuthService } from './modules/auth/auth.service.js';
 import { createBookingRouter } from './modules/bookings/booking.routes.js';
 import { createBookingService } from './modules/bookings/booking.service.js';
 import { createSeatHoldService } from './modules/bookings/seat-hold.service.js';
-import { createEventsRouter } from './modules/events/events.routes.js';
-import { createEventsService } from './modules/events/events.service.js';
+import { createCatalogRouters } from './modules/catalog/catalog.routes.js';
+import { createCatalogService } from './modules/catalog/catalog.service.js';
 import { createPaymentService } from './modules/payments/payment.service.js';
 
 /**
@@ -57,8 +57,14 @@ export function createApp({ prisma, redis, expiryQueue = {}, realtimePublisher =
   const authService = createAuthService({ prisma, redis });
   app.use('/api/auth', createAuthRouter({ authService, redis }));
 
-  const eventsService = createEventsService({ prisma, redis });
-  app.use('/api/events', createEventsRouter({ eventsService }));
+  const catalogService = createCatalogService({ prisma, redis });
+  const { citiesRouter, cinemasRouter, moviesRouter, showtimesRouter } = createCatalogRouters({
+    catalogService,
+  });
+  app.use('/api/cities', citiesRouter);
+  app.use('/api/cinemas', cinemasRouter);
+  app.use('/api/movies', moviesRouter);
+  app.use('/api/showtimes', showtimesRouter);
 
   const seatHoldService = createSeatHoldService({ redis });
   const bookingService = createBookingService({

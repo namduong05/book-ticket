@@ -10,8 +10,12 @@ const envSchema = z.object({
   JWT_ACCESS_TTL: z.string().min(1).default('15m'),
   REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(7),
   HOLD_TTL_SECONDS: z.coerce.number().int().positive().default(300),
-  MAX_SEATS_PER_BOOKING: z.coerce.number().int().positive().default(6),
+  MAX_SEATS_PER_BOOKING: z.coerce.number().int().positive().default(8),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5175'),
+  BOOKING_CLOSE_MINUTES: z.coerce.number().int().positive().default(15),
+  VIEW_DEDUPE_SECONDS: z.coerce.number().int().positive().default(1800),
+  TRENDING_CACHE_SECONDS: z.coerce.number().int().positive().default(60),
+  APP_TIMEZONE: z.string().min(1).default('Asia/Ho_Chi_Minh'),
 });
 
 /**

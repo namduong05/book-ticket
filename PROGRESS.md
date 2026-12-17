@@ -4,7 +4,7 @@
 - [x] T01 Docker infra + API skeleton [MUST]
 - [x] C01 Schema rạp phim + exclusion constraint + seed (thay T02) [MUST]
 - [x] T03 Auth [MUST]
-- [ ] C02 Catalog API: phim, rạp, lịch chiếu, ghế theo suất (thay T04) [MUST]
+- [x] C02 Catalog API: phim, rạp, lịch chiếu, ghế theo suất (thay T04) [MUST]
 - [x] T05 Seat hold service bằng Redis Lua [MUST]
 - [x] T06 Tạo booking cho suất chiếu [MUST]
 - [x] T07 Hết hạn giữ chỗ (BullMQ) [MUST]
