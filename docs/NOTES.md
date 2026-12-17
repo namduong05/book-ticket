@@ -211,3 +211,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Kết hợp màu sắc + ký hiệu (`✕`, viền vàng VIP, chiều rộng đôi) và `aria-label` giúp người khiếm thị hoặc mù màu vẫn phân biệt được trạng thái ghế.
 - **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
 - **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (21/21 tests pass, gồm `test/seat-map.test.jsx` và `test/checkout.test.jsx`); `npm run build -w apps/web` pass.
+
+### C11 — Vé của tôi + viết đánh giá
+- **Quyết định:** Trang `/tickets` chia 2 tab `Sắp tới` (`scope=upcoming`) và `Đã xem` (`scope=past`), tái sử dụng `ReviewModal` từ C08 cho vé có `reviewable: true` và cập nhật lại cache `['my-tickets', 'past']` ngay khi gửi đánh giá thành công; trang `/tickets/:bookingId` hiển thị `TicketCard` có QR.
+- **Lý do:** Tái sử dụng `ReviewModal` giúp đồng bộ validation, UX và xử lý lỗi (403/409/429) giữa trang chi tiết phim và trang vé của tôi.
+- **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
+- **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (23/23 tests pass, gồm `test/tickets.test.jsx`: tab lọc `upcoming`/`past`, ẩn nút đánh giá ở vé sắp tới, hiện nút "Đánh giá" / nhãn "Đã đánh giá" ở vé đã xem, và `EmptyState` có link về `/movies`); `npm run build -w apps/web` pass.

@@ -20,7 +20,7 @@
 - [x] C08 Chi tiết phim + lịch chiếu + đánh giá [MUST]
 - [x] C09 Giới thiệu rạp: danh sách + chi tiết [MUST]
 - [x] C10 Chọn ghế + checkout (thay T12, T13) [MUST]
-- [ ] C11 Vé của tôi + viết đánh giá [MUST]
+- [x] C11 Vé của tôi + viết đánh giá [MUST]
 - [ ] C12 E2E Playwright + axe + ảnh chụp màn hình [MUST]
 - [x] T15 Dockerfile, compose full, CI [MUST]
 - [x] T16 Hardening và tài liệu API [NICE]

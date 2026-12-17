@@ -14,6 +14,8 @@ import { MoviesPage } from './pages/MoviesPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ShowtimePage } from './pages/ShowtimePage.jsx';
+import { TicketDetailPage } from './pages/TicketDetailPage.jsx';
+import { TicketsPage } from './pages/TicketsPage.jsx';
 import { UiShowcasePage } from './pages/UiShowcasePage.jsx';
 
 const queryClient = new QueryClient({
@@ -60,7 +62,15 @@ export function App() {
                   path="/tickets"
                   element={
                     <ProtectedRoute>
-                      <Placeholder title="Vé của tôi (C11)" />
+                      <TicketsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/tickets/:bookingId"
+                  element={
+                    <ProtectedRoute>
+                      <TicketDetailPage />
                     </ProtectedRoute>
                   }
                 />
