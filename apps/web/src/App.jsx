@@ -4,6 +4,7 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './lib/auth.jsx';
 import { CityProvider } from './lib/city.jsx';
+import { HomePage } from './pages/HomePage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
@@ -35,7 +36,7 @@ export function App() {
           <BrowserRouter>
             <Routes>
               <Route element={<Layout />}>
-                <Route path="/" element={<Placeholder title="Trang chủ (C06)" />} />
+                <Route path="/" element={<HomePage />} />
                 <Route path="/movies" element={<Placeholder title="Danh sách phim (C07)" />} />
                 <Route path="/movies/:slug" element={<Placeholder title="Chi tiết phim (C08)" />} />
                 <Route path="/cinemas" element={<Placeholder title="Danh sách rạp (C09)" />} />

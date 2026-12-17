@@ -181,3 +181,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Tách `ui/*` thành các primitive nhỏ giúp các trang C06–C11 dùng chung nhất quán, đảm bảo tương phản AA và kích thước nút tối thiểu 44px trên mobile.
 - **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt ở 3 viewport; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
 - **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (12/12 tests pass, gồm `test/ui-components.test.jsx`: `RatingStars` chuột + bàn phím, `Modal` đóng bằng `Esc` và trả focus, `CitySelect` an toàn khi `localStorage` lỗi, `SearchBox` debounce 300ms); `npm run build -w apps/web` pass.
+
+### C06 — Trang chủ
+- **Quyết định:** Chia Trang chủ thành 6 khối độc lập (`HeroCarousel`, `MovieRow` Đang chiếu, `RankedList` Top xem nhiều, `MovieRow` Sắp chiếu, `CinemaCard` Rạp của chúng tôi, `ReviewCard` Khách nói gì), mỗi khối tự quản lý trạng thái loading (skeleton), empty, error (nút "Thử lại") bằng TanStack Query riêng.
+- **Lý do:** Nếu một API (ví dụ `/api/movies/trending`) gặp sự cố, chỉ khối đó hiện `ErrorState` còn các khối khác vẫn hiển thị bình thường; lọc tự động theo thành phố đang chọn (`useCity()`).
+- **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt ở 3 viewport; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
+- **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (15/15 tests pass, gồm `test/home.test.jsx`: cô lập lỗi API, `RankedList` đánh số 1..N, `HeroCarousel` dừng khi hover và điều khiển bằng `ArrowRight`/`ArrowLeft`); `npm run build -w apps/web` pass.
