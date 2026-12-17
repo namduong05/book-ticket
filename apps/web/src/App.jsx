@@ -6,6 +6,7 @@ import { AuthProvider } from './lib/auth.jsx';
 import { CityProvider } from './lib/city.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { MovieDetailPage } from './pages/MovieDetailPage.jsx';
 import { MoviesPage } from './pages/MoviesPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
@@ -39,7 +40,7 @@ export function App() {
               <Route element={<Layout />}>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/movies" element={<MoviesPage />} />
-                <Route path="/movies/:slug" element={<Placeholder title="Chi tiết phim (C08)" />} />
+                <Route path="/movies/:slug" element={<MovieDetailPage />} />
                 <Route path="/cinemas" element={<Placeholder title="Danh sách rạp (C09)" />} />
                 <Route path="/cinemas/:slug" element={<Placeholder title="Chi tiết rạp (C09)" />} />
                 <Route path="/showtimes/:id" element={<Placeholder title="Chọn ghế (C10)" />} />

@@ -193,3 +193,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Đồng bộ vào URL giúp người dùng chia sẻ link lọc phim hoặc bấm nút Back của trình duyệt vẫn khôi phục đúng bộ lọc trước đó.
 - **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
 - **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (17/15+2 = 17/17 tests pass, gồm `test/movies.test.jsx`: đổi tab gọi đúng API, "Tải thêm" nối không trùng, trạng thái rỗng, khôi phục bộ lọc từ URL); `npm run build -w apps/web` pass.
+
+### C08 — Chi tiết phim + lịch chiếu + đánh giá
+- **Quyết định:** Nhóm lịch chiếu theo rạp → `(format, audio)` → `ShowtimeButton` (hiển thị giờ VN `Asia/Ho_Chi_Minh`, giá, độ đầy); chỉ nhúng iframe trailer khi URL khớp `youtube.com/embed/` hoặc `youtube-nocookie.com/embed/`; nút "Viết đánh giá" chỉ hiện khi `GET /reviews/eligibility` trả `eligible: true` và tự invalidate cache sau khi gửi.
+- **Lý do:** Whitelist URL YouTube embed ngăn chặn XSS/iframe độc hại từ dữ liệu bên ngoài; `ShowtimeButton` disable suất có `bookable: false` hoặc `availableSeats === 0`.
+- **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
+- **Cách kiểm chứng:** `npm run lint` pass; `vitest run test/movie-detail.test.jsx` (2/2 tests pass: `ShowtimeButton` disable và nhãn độ đầy, chặn URL trailer không phải YouTube, đổi ngày gọi lại API, hiện nút viết đánh giá theo `eligibility`); `npm run build -w apps/web` pass.
