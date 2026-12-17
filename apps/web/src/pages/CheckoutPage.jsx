@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { TicketCard } from '../components/TicketCard.jsx';
+import { Button, ErrorState, Skeleton } from '../components/ui/index.js';
 import { useCountdown } from '../hooks/useCountdown.js';
 import { apiFetch } from '../lib/api.js';
 
@@ -16,6 +18,7 @@ export function CheckoutPage() {
   const idempotencyKeyRef = useRef(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [expiredNotice, setExpiredNotice] = useState(false);
+  const [paidBooking, setPaidBooking] = useState(null);
 
   const bookingQuery = useQuery({
     queryKey: ['booking', bookingId],
@@ -42,9 +45,9 @@ export function CheckoutPage() {
         body: JSON.stringify({ simulate: 'success' }),
       });
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       idempotencyKeyRef.current = null;
-      navigate('/bookings');
+      setPaidBooking({ ...booking, ...res?.booking, status: 'CONFIRMED' });
     },
     onError: (err) => {
       if (err.status === 410) {
@@ -54,12 +57,10 @@ export function CheckoutPage() {
         return;
       }
       if (err.status === 402) {
-        // Payment failed at gateway -> allow retry with a new key
         idempotencyKeyRef.current = null;
         setErrorMsg('Thanh toán thất bại. Bạn có thể thử lại.');
         return;
       }
-      // Network error or 5xx -> keep idempotencyKeyRef.current so retry reuses the same key
       setErrorMsg(err.message || 'Lỗi kết nối khi thanh toán. Vui lòng thử lại.');
     },
   });
@@ -70,7 +71,7 @@ export function CheckoutPage() {
         method: 'POST',
       }),
     onSuccess: () => {
-      navigate('/events');
+      navigate('/movies');
     },
     onError: (err) => {
       setErrorMsg(err.message || 'Không thể huỷ đơn');
@@ -78,13 +79,27 @@ export function CheckoutPage() {
   });
 
   if (bookingQuery.isLoading) {
-    return <div className="text-sm text-slate-500">Đang tải thông tin thanh toán...</div>;
+    return <Skeleton className="mx-auto h-64 max-w-lg" />;
   }
 
   if (bookingQuery.error || !booking) {
+    return <ErrorState message="Không tìm thấy đơn đặt vé." onRetry={bookingQuery.refetch} />;
+  }
+
+  if (paidBooking || booking.status === 'CONFIRMED') {
+    const finalBooking = paidBooking || booking;
     return (
-      <div className="rounded-md bg-red-50 p-4 text-sm text-red-700">
-        Không tìm thấy đơn đặt vé.
+      <div className="mx-auto max-w-2xl space-y-6">
+        <h1 className="text-2xl font-bold text-[#30A46C]">Đặt vé thành công!</h1>
+        <TicketCard booking={finalBooking} />
+        <div className="flex gap-3">
+          <Link to="/tickets">
+            <Button>Xem vé của tôi</Button>
+          </Link>
+          <Link to="/movies">
+            <Button variant="secondary">Tiếp tục xem phim</Button>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -92,13 +107,16 @@ export function CheckoutPage() {
   const canPay = booking.status === 'PENDING' && !isExpired && !payMutation.isPending;
 
   return (
-    <div className="mx-auto max-w-lg space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="mx-auto max-w-lg space-y-5 rounded-[20px] border border-[#262C3F] bg-[#131722] p-6 shadow-xl">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Thanh toán đơn vé</h1>
+        <h1 className="text-xl font-bold text-[#F3F4F8]">Thanh toán đơn vé</h1>
         {booking.status === 'PENDING' && (
           <span
+            aria-live={remainingSeconds <= 60 ? 'assertive' : 'off'}
             className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              isExpired ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
+              isExpired
+                ? 'bg-[#E5484D]/20 text-[#E5484D]'
+                : 'bg-[#F5B301]/20 text-[#F5B301]'
             }`}
           >
             {isExpired ? 'Hết hạn' : `Còn ${formatTimer(remainingSeconds)}`}
@@ -106,51 +124,57 @@ export function CheckoutPage() {
         )}
       </div>
 
-      <div className="space-y-2 border-y border-slate-100 py-4 text-sm">
-        <p className="font-medium text-slate-900">{booking.event?.name}</p>
-        <p className="text-slate-600">
+      <div className="space-y-2 border-y border-[#262C3F] py-4 text-sm">
+        <p className="font-semibold text-[#F3F4F8]">
+          {booking.showtime?.movie?.title || booking.event?.name || 'Suất chiếu'}
+        </p>
+        <p className="text-[#9AA3B8]">
           Ghế: {(booking.seats || []).map((s) => s.label).join(', ')}
         </p>
-        <p className="text-lg font-bold text-indigo-600">
-          {booking.totalAmount.toLocaleString('vi-VN')} đ
+        <p className="text-lg font-extrabold text-[#F5B301]">
+          {booking.totalAmount.toLocaleString('vi-VN')} ₫
         </p>
       </div>
 
       {errorMsg && (
-        <div className="rounded-md bg-red-50 p-3 text-sm text-red-700" role="alert">
+        <div
+          className="rounded-[12px] border border-[#E5484D]/40 bg-[#E5484D]/10 p-3 text-sm text-[#E5484D]"
+          role="alert"
+        >
           {errorMsg}
         </div>
       )}
 
       {isExpired ? (
         <Link
-          to={booking.event?.id ? `/events/${booking.event.id}` : '/events'}
-          className="block w-full rounded-md bg-slate-800 py-2.5 text-center text-sm font-medium text-white hover:bg-slate-900"
+          to={booking.showtime?.id ? `/showtimes/${booking.showtime.id}` : '/movies'}
+          className="block w-full"
         >
-          Quay lại chọn ghế
+          <Button variant="secondary" className="w-full">
+            Quay lại chọn ghế
+          </Button>
         </Link>
       ) : (
         <div className="flex gap-3">
-          <button
-            type="button"
+          <Button
             disabled={!canPay}
+            loading={payMutation.isPending}
             onClick={() => {
               setErrorMsg('');
               payMutation.mutate();
             }}
-            className="flex-1 rounded-md bg-indigo-600 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="flex-1"
           >
             {payMutation.isPending ? 'Đang thanh toán...' : 'Thanh toán'}
-          </button>
+          </Button>
           {booking.status === 'PENDING' && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={cancelMutation.isPending || payMutation.isPending}
               onClick={() => cancelMutation.mutate()}
-              className="rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
             >
               Huỷ
-            </button>
+            </Button>
           )}
         </div>
       )}

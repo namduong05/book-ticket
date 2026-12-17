@@ -4,6 +4,7 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './lib/auth.jsx';
 import { CityProvider } from './lib/city.jsx';
+import { CheckoutPage } from './pages/CheckoutPage.jsx';
 import { CinemaDetailPage } from './pages/CinemaDetailPage.jsx';
 import { CinemasPage } from './pages/CinemasPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
@@ -12,6 +13,7 @@ import { MovieDetailPage } from './pages/MovieDetailPage.jsx';
 import { MoviesPage } from './pages/MoviesPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
+import { ShowtimePage } from './pages/ShowtimePage.jsx';
 import { UiShowcasePage } from './pages/UiShowcasePage.jsx';
 
 const queryClient = new QueryClient({
@@ -45,12 +47,12 @@ export function App() {
                 <Route path="/movies/:slug" element={<MovieDetailPage />} />
                 <Route path="/cinemas" element={<CinemasPage />} />
                 <Route path="/cinemas/:slug" element={<CinemaDetailPage />} />
-                <Route path="/showtimes/:id" element={<Placeholder title="Chọn ghế (C10)" />} />
+                <Route path="/showtimes/:id" element={<ShowtimePage />} />
                 <Route
                   path="/checkout/:bookingId"
                   element={
                     <ProtectedRoute>
-                      <Placeholder title="Thanh toán (C10)" />
+                      <CheckoutPage />
                     </ProtectedRoute>
                   }
                 />

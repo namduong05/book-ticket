@@ -205,3 +205,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Dùng liên kết mở Google Maps thay vì nhúng SDK bản đồ bên thứ ba giúp giữ bundle nhẹ và không cần API key Google Maps.
 - **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
 - **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (21/21 tests pass, gồm `test/cinemas.test.jsx`: lọc thành phố, hiển thị bảng phòng chiếu, link Google Maps đúng toạ độ, và `EmptyState` khi ngày không có suất); `npm run build -w apps/web` pass.
+
+### C10 — Chọn ghế + checkout
+- **Quyết định:** Nâng cấp `SeatMap` hỗ trợ 5 trạng thái (`STANDARD`, `VIP`, `COUPLE` rộng gấp đôi, `HELD`, `SOLD` dấu `✕`), điều hướng bàn phím mũi tên trái/phải, `aria-pressed` & `aria-label`; `ShowtimePage` kết nối Socket.IO `showtime:join`/`showtime:leave` và giới hạn 8 ghế; `CheckoutPage` giữ `Idempotency-Key` qua `useRef`, `aria-live` khi còn ≤ 60s, và hiển thị `TicketCard` có mã QR (`QRCodeSVG`) khi thanh toán thành công.
+- **Lý do:** Kết hợp màu sắc + ký hiệu (`✕`, viền vàng VIP, chiều rộng đôi) và `aria-label` giúp người khiếm thị hoặc mù màu vẫn phân biệt được trạng thái ghế.
+- **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
+- **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (21/21 tests pass, gồm `test/seat-map.test.jsx` và `test/checkout.test.jsx`); `npm run build -w apps/web` pass.

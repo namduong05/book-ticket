@@ -97,7 +97,7 @@ describe('Checkout & useCountdown', () => {
     // Second attempt -> succeeds and must reuse the same Idempotency-Key
     fireEvent.click(screen.getByRole('button', { name: 'Thanh toán' }));
     await waitFor(() => {
-      expect(screen.getByText('My Bookings')).toBeInTheDocument();
+      expect(screen.getByText('Đặt vé thành công!')).toBeInTheDocument();
     });
 
     const payCalls = fetchMock.mock.calls.filter((c) => c[0] === '/api/bookings/b1/pay');
