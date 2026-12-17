@@ -16,7 +16,7 @@
 - [x] T14 Load test chứng minh không bán trùng [MUST]
 - [x] C05 Design system + app shell + Auth UI (thay T11) [MUST]
 - [x] C06 Trang chủ [MUST]
-- [ ] C07 Danh sách phim: Đang chiếu / Sắp chiếu + tìm kiếm [MUST]
+- [x] C07 Danh sách phim: Đang chiếu / Sắp chiếu + tìm kiếm [MUST]
 - [ ] C08 Chi tiết phim + lịch chiếu + đánh giá [MUST]
 - [ ] C09 Giới thiệu rạp: danh sách + chi tiết [MUST]
 - [ ] C10 Chọn ghế + checkout (thay T12, T13) [MUST]

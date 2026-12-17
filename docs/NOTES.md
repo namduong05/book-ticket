@@ -187,3 +187,9 @@ Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đ�
 - **Lý do:** Nếu một API (ví dụ `/api/movies/trending`) gặp sự cố, chỉ khối đó hiện `ErrorState` còn các khối khác vẫn hiển thị bình thường; lọc tự động theo thành phố đang chọn (`useCity()`).
 - **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt ở 3 viewport; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
 - **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (15/15 tests pass, gồm `test/home.test.jsx`: cô lập lỗi API, `RankedList` đánh số 1..N, `HeroCarousel` dừng khi hover và điều khiển bằng `ArrowRight`/`ArrowLeft`); `npm run build -w apps/web` pass.
+
+### C07 — Danh sách phim: Đang chiếu / Sắp chiếu + tìm kiếm
+- **Quyết định:** Đồng bộ toàn bộ trạng thái lọc (`status`, `genre`, `sort`, `q`) vào URL qua `useSearchParams` và dùng `useInfiniteQuery` với cursor pagination + `Set` chống trùng thẻ khi bấm "Tải thêm".
+- **Lý do:** Đồng bộ vào URL giúp người dùng chia sẻ link lọc phim hoặc bấm nút Back của trình duyệt vẫn khôi phục đúng bộ lọc trước đó.
+- **Đánh đổi & Kiểm tra thị giác:** Chưa có `npm run shots` (Playwright chỉ cài ở C12) nên chưa chụp ảnh kiểm tra bằng mắt; đã kiểm tra tự động qua Vitest + Testing Library và `vite build`.
+- **Cách kiểm chứng:** `npm run lint` pass; `npm test -w apps/web` (17/15+2 = 17/17 tests pass, gồm `test/movies.test.jsx`: đổi tab gọi đúng API, "Tải thêm" nối không trùng, trạng thái rỗng, khôi phục bộ lọc từ URL); `npm run build -w apps/web` pass.
