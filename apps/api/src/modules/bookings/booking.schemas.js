@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { env } from '../../config/env.js';
 
 export const createBookingSchema = z.object({
-  eventId: z.string().uuid(),
+  showtimeId: z.string().uuid(),
   seatIds: z
     .array(z.string().uuid())
     .min(1)
@@ -23,6 +23,7 @@ export const payBookingSchema = z
   .default({});
 
 export const listBookingsQuerySchema = z.object({
+  scope: z.enum(['upcoming', 'past']).optional(),
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });

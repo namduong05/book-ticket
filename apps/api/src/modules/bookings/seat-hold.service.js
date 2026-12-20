@@ -16,13 +16,13 @@ return 1
 `;
 
 /**
- * Build Redis hold key for an event seat.
- * @param {string} eventId
+ * Build Redis hold key for a showtime seat.
+ * @param {string} showtimeId
  * @param {string} seatId
  * @returns {string}
  */
-export function buildHoldKey(eventId, seatId) {
-  return `hold:${eventId}:${seatId}`;
+export function buildHoldKey(showtimeId, seatId) {
+  return `hold:${showtimeId}:${seatId}`;
 }
 
 /**
@@ -45,29 +45,29 @@ export function createSeatHoldService({ redis }) {
   return {
     /**
      * Atomically hold multiple seats (all-or-nothing) with a TTL in seconds.
-     * @param {string} eventId
+     * @param {string} showtimeId
      * @param {string[]} seatIds
      * @param {string} bookingId
      * @param {number} ttlSeconds
      * @returns {Promise<boolean>}
      */
-    async holdSeats(eventId, seatIds, bookingId, ttlSeconds) {
+    async holdSeats(showtimeId, seatIds, bookingId, ttlSeconds) {
       if (seatIds.length === 0) return true;
-      const keys = seatIds.map((seatId) => buildHoldKey(eventId, seatId));
+      const keys = seatIds.map((seatId) => buildHoldKey(showtimeId, seatId));
       const result = await redis.holdSeatsLua(keys.length, ...keys, bookingId, String(ttlSeconds));
       return result === 1;
     },
 
     /**
      * Release held seats only if they are still owned by bookingId.
-     * @param {string} eventId
+     * @param {string} showtimeId
      * @param {string[]} seatIds
      * @param {string} bookingId
      * @returns {Promise<void>}
      */
-    async releaseSeats(eventId, seatIds, bookingId) {
+    async releaseSeats(showtimeId, seatIds, bookingId) {
       if (seatIds.length === 0) return;
-      const keys = seatIds.map((seatId) => buildHoldKey(eventId, seatId));
+      const keys = seatIds.map((seatId) => buildHoldKey(showtimeId, seatId));
       await redis.releaseSeatsLua(keys.length, ...keys, bookingId);
     },
   };

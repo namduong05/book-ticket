@@ -10,7 +10,7 @@ import { redis } from '../src/lib/redis.js';
 import { createExpiryQueue } from '../src/modules/bookings/expiry.queue.js';
 import { createExpiryHandlers } from '../src/modules/bookings/expiry.worker.js';
 import { buildHoldKey, createSeatHoldService } from '../src/modules/bookings/seat-hold.service.js';
-import { resetDb } from './helpers.js';
+import { findBookableShowtime, resetDb } from './helpers.js';
 
 function signToken(user) {
   return jwt.sign({ sub: user.id, email: user.email, name: user.name }, env.JWT_ACCESS_SECRET, {
@@ -43,14 +43,14 @@ describe('Booking expiry (BullMQ delayed job & sweeper)', () => {
   });
 
   it('expires unpaid booking via BullMQ delayed job and allows another user to rebook', async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seat = await prisma.seat.findFirstOrThrow({ where: { eventId: event.id } });
+    const showtime = await findBookableShowtime();
+    const seat = await prisma.seat.findFirstOrThrow({ where: { hallId: showtime.hallId } });
     const users = await prisma.user.findMany();
 
     const createRes = await request(app)
       .post('/api/bookings')
       .set('Authorization', `Bearer ${signToken(users[0])}`)
-      .send({ eventId: event.id, seatIds: [seat.id] });
+      .send({ showtimeId: showtime.id, seatIds: [seat.id] });
     expect(createRes.status).toBe(201);
     const bookingId = createRes.body.id;
 
@@ -65,32 +65,32 @@ describe('Booking expiry (BullMQ delayed job & sweeper)', () => {
     });
     expect(activeSeats).toBe(0);
 
-    expect(await redis.get(buildHoldKey(event.id, seat.id))).toBeNull();
+    expect(await redis.get(buildHoldKey(showtime.id, seat.id))).toBeNull();
 
     const rebookRes = await request(app)
       .post('/api/bookings')
       .set('Authorization', `Bearer ${signToken(users[1])}`)
-      .send({ eventId: event.id, seatIds: [seat.id] });
+      .send({ showtimeId: showtime.id, seatIds: [seat.id] });
     expect(rebookRes.status).toBe(201);
   });
 
   it('sweeps overdue PENDING bookings that have no BullMQ job', async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seat = await prisma.seat.findFirstOrThrow({ where: { eventId: event.id } });
+    const showtime = await findBookableShowtime();
+    const seat = await prisma.seat.findFirstOrThrow({ where: { hallId: showtime.hallId } });
     const user = await prisma.user.findFirstOrThrow();
 
     const booking = await prisma.booking.create({
       data: {
         id: randomUUID(),
         userId: user.id,
-        eventId: event.id,
+        showtimeId: showtime.id,
         status: 'PENDING',
-        totalAmount: seat.price,
+        totalAmount: showtime.basePrice,
         expiresAt: new Date(Date.now() - 10_000),
       },
     });
     await prisma.bookingSeat.create({
-      data: { bookingId: booking.id, seatId: seat.id, isActive: true },
+      data: { bookingId: booking.id, seatId: seat.id, showtimeId: showtime.id, price: showtime.basePrice, isActive: true },
     });
 
     const swept = await handlers.sweepExpiredBookings();
@@ -101,22 +101,22 @@ describe('Booking expiry (BullMQ delayed job & sweeper)', () => {
   });
 
   it('is idempotent when expireBooking is called twice and never expires CONFIRMED bookings', async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seats = await prisma.seat.findMany({ where: { eventId: event.id }, take: 2 });
+    const showtime = await findBookableShowtime();
+    const seats = await prisma.seat.findMany({ where: { hallId: showtime.hallId }, take: 2 });
     const user = await prisma.user.findFirstOrThrow();
 
     const pendingBooking = await prisma.booking.create({
       data: {
         id: randomUUID(),
         userId: user.id,
-        eventId: event.id,
+        showtimeId: showtime.id,
         status: 'PENDING',
-        totalAmount: seats[0].price,
+        totalAmount: showtime.basePrice,
         expiresAt: new Date(Date.now() - 5000),
       },
     });
     await prisma.bookingSeat.create({
-      data: { bookingId: pendingBooking.id, seatId: seats[0].id, isActive: true },
+      data: { bookingId: pendingBooking.id, seatId: seats[0].id, showtimeId: showtime.id, price: showtime.basePrice, isActive: true },
     });
 
     const first = await handlers.expireBooking(pendingBooking.id);
@@ -128,14 +128,14 @@ describe('Booking expiry (BullMQ delayed job & sweeper)', () => {
       data: {
         id: randomUUID(),
         userId: user.id,
-        eventId: event.id,
+        showtimeId: showtime.id,
         status: 'CONFIRMED',
-        totalAmount: seats[1].price,
+        totalAmount: showtime.basePrice,
         expiresAt: null,
       },
     });
     await prisma.bookingSeat.create({
-      data: { bookingId: confirmedBooking.id, seatId: seats[1].id, isActive: true },
+      data: { bookingId: confirmedBooking.id, seatId: seats[1].id, showtimeId: showtime.id, price: showtime.basePrice, isActive: true },
     });
 
     const confirmedRes = await handlers.expireBooking(confirmedBooking.id);

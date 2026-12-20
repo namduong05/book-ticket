@@ -1,6 +1,37 @@
 import { randomUUID } from 'node:crypto';
 import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
+import { seatPrice } from './pricing.js';
+
+const bookingDetails = {
+  id: true,
+  userId: true,
+  status: true,
+  totalAmount: true,
+  expiresAt: true,
+  createdAt: true,
+  showtime: {
+    select: {
+      id: true,
+      startsAt: true,
+      endsAt: true,
+      movie: { select: { id: true, slug: true, title: true, posterUrl: true } },
+      hall: {
+        select: { id: true, name: true, format: true, cinema: { select: { name: true } } },
+      },
+    },
+  },
+  bookingSeats: {
+    select: {
+      price: true,
+      seat: { select: { id: true, label: true, row: true, number: true, type: true } },
+    },
+  },
+};
+
+function serializeBooking({ userId: _userId, bookingSeats, ...booking }) {
+  return { ...booking, seats: bookingSeats.map(({ price, seat }) => ({ ...seat, price })) };
+}
 
 /**
  * Create BookingService with injected dependencies.
@@ -8,7 +39,7 @@ import { AppError } from '../../lib/errors.js';
  * @param {import('@prisma/client').PrismaClient} deps.prisma
  * @param {ReturnType<import('./seat-hold.service.js').createSeatHoldService>} deps.seatHoldService
  * @param {{ enqueueExpiry?: (bookingId: string, delayMs: number) => Promise<void> }} [deps.expiryQueue]
- * @param {{ publishSeatUpdate?: (eventId: string, seatIds: string[], status: string) => Promise<void> }} [deps.realtimePublisher]
+ * @param {{ publishSeatUpdate?: (showtimeId: string, seatIds: string[], status: string) => Promise<void> }} [deps.realtimePublisher]
  */
 export function createBookingService({
   prisma,
@@ -19,45 +50,51 @@ export function createBookingService({
   return {
     /**
      * Create a PENDING booking: hold seats in Redis, then persist in Postgres with partial unique guard.
-     * @param {{ userId: string, eventId: string, seatIds: string[] }} input
+     * @param {{ userId: string, showtimeId: string, seatIds: string[] }} input
      */
-    async createBooking({ userId, eventId, seatIds }) {
-      const event = await prisma.event.findUnique({
-        where: { id: eventId },
-        select: { id: true },
+    async createBooking({ userId, showtimeId, seatIds }) {
+      const showtime = await prisma.showtime.findUnique({
+        where: { id: showtimeId },
+        select: { hallId: true, basePrice: true, startsAt: true, status: true },
       });
-      if (!event) {
-        throw new AppError('NOT_FOUND', 404, 'Event not found');
+      if (!showtime) {
+        throw new AppError('NOT_FOUND', 404, 'Không tìm thấy suất chiếu');
       }
 
-      const seats = await prisma.seat.findMany({
+      const closeMs = env.BOOKING_CLOSE_MINUTES * 60_000;
+      if (showtime.status !== 'SCHEDULED' || showtime.startsAt.getTime() - Date.now() < closeMs) {
+        throw new AppError('BOOKING_CLOSED', 409, 'Suất chiếu đã đóng đặt vé');
+      }
+
+      const hallSeats = await prisma.seat.findMany({
         where: {
           id: { in: seatIds },
-          eventId,
+          hallId: showtime.hallId,
         },
         select: {
           id: true,
           label: true,
           row: true,
           number: true,
-          price: true,
+          type: true,
         },
       });
 
-      if (seats.length !== seatIds.length) {
+      if (hallSeats.length !== seatIds.length) {
         throw new AppError(
           'VALIDATION_ERROR',
           400,
-          'One or more seats do not belong to this event'
+          'Ghế đã chọn không thuộc phòng chiếu này'
         );
       }
 
+      const seats = hallSeats.map((seat) => ({ ...seat, price: seatPrice(showtime.basePrice, seat.type) }));
       const bookingId = randomUUID();
       const ttlSeconds = env.HOLD_TTL_SECONDS;
 
       let held = false;
       try {
-        held = await seatHoldService.holdSeats(eventId, seatIds, bookingId, ttlSeconds);
+        held = await seatHoldService.holdSeats(showtimeId, seatIds, bookingId, ttlSeconds);
       } catch {
         throw new AppError('SERVICE_UNAVAILABLE', 503, 'Seat hold service unavailable');
       }
@@ -77,7 +114,8 @@ export function createBookingService({
           const overdueBookings = await tx.booking.findMany({
             where: {
               status: 'PENDING',
-              expiresAt: { lt: now },
+              expiresAt: { lte: now },
+              showtimeId,
               bookingSeats: {
                 some: {
                   seatId: { in: seatIds },
@@ -95,7 +133,7 @@ export function createBookingService({
               data: { status: 'EXPIRED' },
             });
             await tx.bookingSeat.updateMany({
-              where: { bookingId: { in: overdueIds }, isActive: true },
+              where: { bookingId: { in: overdueIds }, isActive: true, booking: { status: 'EXPIRED' } },
               data: { isActive: false },
             });
           }
@@ -104,13 +142,15 @@ export function createBookingService({
             data: {
               id: bookingId,
               userId,
-              eventId,
+              showtimeId,
               status: 'PENDING',
               totalAmount,
               expiresAt,
               bookingSeats: {
-                create: seatIds.map((seatId) => ({
-                  seatId,
+                create: seats.map(({ id, price }) => ({
+                  seatId: id,
+                  showtimeId,
+                  price,
                   isActive: true,
                 })),
               },
@@ -124,7 +164,7 @@ export function createBookingService({
           });
         });
       } catch (err) {
-        await seatHoldService.releaseSeats(eventId, seatIds, bookingId).catch(() => {});
+        await seatHoldService.releaseSeats(showtimeId, seatIds, bookingId).catch(() => {});
         if (err?.code === 'P2002' || err?.meta?.code === '23505') {
           throw new AppError('SEAT_UNAVAILABLE', 409, 'One or more selected seats are unavailable');
         }
@@ -135,7 +175,7 @@ export function createBookingService({
         await expiryQueue.enqueueExpiry(booking.id, (ttlSeconds + 1) * 1000);
       }
       if (typeof realtimePublisher.publishSeatUpdate === 'function') {
-        await realtimePublisher.publishSeatUpdate(eventId, seatIds, 'HELD');
+        await realtimePublisher.publishSeatUpdate(showtimeId, seatIds, 'HELD');
       }
 
       return {
@@ -154,7 +194,7 @@ export function createBookingService({
     async cancelBooking({ bookingId, userId }) {
       const txResult = await prisma.$transaction(async (tx) => {
         const rows = await tx.$queryRaw`
-          SELECT id, "userId", "eventId", status
+          SELECT id, "userId", "showtimeId", status
           FROM "Booking"
           WHERE id = ${bookingId}::uuid
           FOR UPDATE
@@ -194,15 +234,15 @@ export function createBookingService({
 
         return {
           booking: updated,
-          eventId: booking.eventId,
+          showtimeId: booking.showtimeId,
           seatIds: activeSeats.map((s) => s.seatId),
         };
       });
 
       if (txResult.seatIds.length > 0) {
-        await seatHoldService.releaseSeats(txResult.eventId, txResult.seatIds, bookingId);
+        await seatHoldService.releaseSeats(txResult.showtimeId, txResult.seatIds, bookingId);
         await realtimePublisher.publishSeatUpdate?.(
-          txResult.eventId,
+          txResult.showtimeId,
           txResult.seatIds,
           'AVAILABLE'
         );
@@ -215,7 +255,11 @@ export function createBookingService({
      * List bookings for a user using keyset cursor pagination (createdAt DESC, id DESC).
      * @param {{ userId: string, cursor?: string, limit?: number }} input
      */
-    async listMyBookings({ userId, cursor, limit = 10 }) {
+    async listMyBookings({ userId, scope, cursor, limit = 10 }) {
+      const now = new Date();
+      const scopeFilter = scope
+        ? { showtime: { endsAt: scope === 'past' ? { lt: now } : { gte: now } } }
+        : {};
       let cursorFilter = {};
       if (cursor) {
         const sepIdx = cursor.indexOf('_');
@@ -239,38 +283,30 @@ export function createBookingService({
         where: {
           userId,
           ...cursorFilter,
+          ...scopeFilter,
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit + 1,
-        select: {
-          id: true,
-          status: true,
-          totalAmount: true,
-          expiresAt: true,
-          createdAt: true,
-          event: {
-            select: { id: true, name: true, venue: true, startsAt: true },
-          },
-          bookingSeats: {
-            select: {
-              seat: {
-                select: { id: true, label: true, row: true, number: true, price: true },
-              },
-            },
-          },
-        },
+        select: bookingDetails,
       });
 
       const hasMore = rows.length > limit;
-      const items = (hasMore ? rows.slice(0, limit) : rows).map((b) => ({
-        id: b.id,
-        status: b.status,
-        totalAmount: b.totalAmount,
-        expiresAt: b.expiresAt,
-        createdAt: b.createdAt,
-        event: b.event,
-        seats: b.bookingSeats.map((bs) => bs.seat),
-      }));
+      const page = hasMore ? rows.slice(0, limit) : rows;
+      const watchedMovieIds = page
+        .filter((b) => b.status === 'CONFIRMED' && b.showtime.endsAt < now)
+        .map((b) => b.showtime.movie.id);
+      const reviews = watchedMovieIds.length
+        ? await prisma.review.findMany({
+            where: { userId, movieId: { in: watchedMovieIds } },
+            select: { movieId: true },
+          })
+        : [];
+      const reviewedIds = new Set(reviews.map(({ movieId }) => movieId));
+      const items = page.map((booking) => {
+        const watched = booking.status === 'CONFIRMED' && booking.showtime.endsAt < now;
+        const alreadyReviewed = watched && reviewedIds.has(booking.showtime.movie.id);
+        return { ...serializeBooking(booking), alreadyReviewed, reviewable: watched && !alreadyReviewed };
+      });
 
       const last = items[items.length - 1];
       const nextCursor = hasMore && last ? `${last.createdAt.toISOString()}_${last.id}` : null;
@@ -285,24 +321,7 @@ export function createBookingService({
     async getBookingById({ bookingId, userId }) {
       const booking = await prisma.booking.findUnique({
         where: { id: bookingId },
-        select: {
-          id: true,
-          userId: true,
-          status: true,
-          totalAmount: true,
-          expiresAt: true,
-          createdAt: true,
-          event: {
-            select: { id: true, name: true, venue: true, startsAt: true },
-          },
-          bookingSeats: {
-            select: {
-              seat: {
-                select: { id: true, label: true, row: true, number: true, price: true },
-              },
-            },
-          },
-        },
+        select: bookingDetails,
       });
 
       if (!booking) {
@@ -312,15 +331,7 @@ export function createBookingService({
         throw new AppError('FORBIDDEN', 403, 'You do not own this booking');
       }
 
-      return {
-        id: booking.id,
-        status: booking.status,
-        totalAmount: booking.totalAmount,
-        expiresAt: booking.expiresAt,
-        createdAt: booking.createdAt,
-        event: booking.event,
-        seats: booking.bookingSeats.map((bs) => bs.seat),
-      };
+      return serializeBooking(booking);
     },
   };
 }

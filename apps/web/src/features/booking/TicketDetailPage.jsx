@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { TicketCard } from '../components/TicketCard.jsx';
-import { Button, ErrorState, Skeleton } from '../components/ui/index.js';
-import { apiFetch } from '../lib/api.js';
+import { TicketCard } from './TicketCard.jsx';
+import { Button, ErrorState, Skeleton } from '../../components/ui/index.js';
+import { apiFetch } from '../../lib/api.js';
 
 export function TicketDetailPage() {
   const { bookingId } = useParams();
@@ -16,7 +16,7 @@ export function TicketDetailPage() {
     return <Skeleton className="mx-auto h-56 max-w-2xl" />;
   }
 
-  if (query.error || !query.data?.booking) {
+  if (query.error || query.data?.booking?.status !== 'CONFIRMED') {
     return <ErrorState message="Không tìm thấy thông tin vé." onRetry={query.refetch} />;
   }
 

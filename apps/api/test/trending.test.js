@@ -34,7 +34,8 @@ describe('Movie views, trending & featured (C04)', () => {
   });
 
   it('ranks trending by views7d + 5 * ticketsSold7d and caches results in Redis', async () => {
-    const movies = await prisma.movie.findMany({ take: 2 });
+    await prisma.bookingSeat.deleteMany();
+    const movies = await prisma.movie.findMany({ where: { showtimes: { some: {} } }, take: 2 });
     const [movieA, movieB] = movies;
     const dayKey = todayDateStrVN().replaceAll('-', '');
 

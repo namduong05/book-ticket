@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Film } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth.jsx';
@@ -8,10 +9,16 @@ import { Avatar, Button } from './ui/index.js';
 export function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   async function handleLogout() {
-    await logout();
-    navigate('/login');
+    try {
+      await logout();
+    } finally {
+      queryClient.removeQueries({ queryKey: ['booking'] });
+      queryClient.removeQueries({ queryKey: ['my-tickets'] });
+      navigate('/login');
+    }
   }
 
   return (

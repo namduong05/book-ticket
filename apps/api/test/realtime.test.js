@@ -12,8 +12,8 @@ import { redis } from '../src/lib/redis.js';
 import { createExpiryHandlers } from '../src/modules/bookings/expiry.worker.js';
 import { createSeatHoldService } from '../src/modules/bookings/seat-hold.service.js';
 import { createRealtimePublisher } from '../src/modules/realtime/publisher.js';
-import { attachSocketServer, eventRoom } from '../src/modules/realtime/socket.js';
-import { resetDb } from './helpers.js';
+import { attachSocketServer, showtimeRoom } from '../src/modules/realtime/socket.js';
+import { findBookableShowtime, resetDb } from './helpers.js';
 
 function signToken(user) {
   return jwt.sign({ sub: user.id, email: user.email, name: user.name }, env.JWT_ACCESS_SECRET, {
@@ -66,8 +66,8 @@ describe('Realtime Socket.IO + Redis adapter', () => {
   });
 
   it('broadcasts HELD on create, SOLD on pay, and AVAILABLE on expire only to joined event room', async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seat = await prisma.seat.findFirstOrThrow({ where: { eventId: event.id } });
+    const showtime = await findBookableShowtime();
+    const seat = await prisma.seat.findFirstOrThrow({ where: { hallId: showtime.hallId } });
     const user = await prisma.user.findFirstOrThrow();
     const token = signToken(user);
 
@@ -82,8 +82,8 @@ describe('Realtime Socket.IO + Redis adapter', () => {
     const otherReceived = [];
     clientOther.on('seats:update', (msg) => otherReceived.push(msg));
 
-    clientA.emit('event:join', { eventId: event.id });
-    clientOther.emit('event:join', { eventId: randomUUID() });
+    clientA.emit('showtime:join', { showtimeId: showtime.id });
+    clientOther.emit('showtime:join', { showtimeId: randomUUID() });
     await new Promise((r) => setTimeout(r, 100));
 
     // 1. Create booking -> HELD
@@ -91,11 +91,11 @@ describe('Realtime Socket.IO + Redis adapter', () => {
     const createRes = await request(app)
       .post('/api/bookings')
       .set('Authorization', `Bearer ${token}`)
-      .send({ eventId: event.id, seatIds: [seat.id] });
+      .send({ showtimeId: showtime.id, seatIds: [seat.id] });
     expect(createRes.status).toBe(201);
     const heldPayload = await heldPromise;
     expect(heldPayload).toEqual({
-      eventId: event.id,
+      showtimeId: showtime.id,
       seatIds: [seat.id],
       status: 'HELD',
     });
@@ -110,25 +110,25 @@ describe('Realtime Socket.IO + Redis adapter', () => {
     expect(payRes.status).toBe(200);
     const soldPayload = await soldPromise;
     expect(soldPayload).toEqual({
-      eventId: event.id,
+      showtimeId: showtime.id,
       seatIds: [seat.id],
       status: 'SOLD',
     });
 
     // 3. Expire another booking -> AVAILABLE
     const seat2 = await prisma.seat.findFirstOrThrow({
-      where: { eventId: event.id, id: { not: seat.id } },
+      where: { hallId: showtime.hallId, id: { not: seat.id } },
     });
     const booking2Id = randomUUID();
     await prisma.booking.create({
       data: {
         id: booking2Id,
         userId: user.id,
-        eventId: event.id,
+        showtimeId: showtime.id,
         status: 'PENDING',
-        totalAmount: seat2.price,
+        totalAmount: showtime.basePrice,
         expiresAt: new Date(Date.now() - 1000),
-        bookingSeats: { create: { seatId: seat2.id, isActive: true } },
+        bookingSeats: { create: { seatId: seat2.id, showtimeId: showtime.id, price: showtime.basePrice, isActive: true } },
       },
     });
 
@@ -136,7 +136,7 @@ describe('Realtime Socket.IO + Redis adapter', () => {
     await expiryHandlers.expireBooking(booking2Id);
     const availPayload = await availPromise;
     expect(availPayload).toEqual({
-      eventId: event.id,
+      showtimeId: showtime.id,
       seatIds: [seat2.id],
       status: 'AVAILABLE',
     });
@@ -152,24 +152,24 @@ describe('Realtime Socket.IO + Redis adapter', () => {
     const socketHandle2 = attachSocketServer(httpServer2);
     await new Promise((resolve) => httpServer2.listen(0, resolve));
 
-    const eventId = randomUUID();
+    const showtimeId = randomUUID();
     const seatId = randomUUID();
     const clientOn1 = createClient(`http://localhost:${port1}`, { transports: ['websocket'] });
     await waitForEvent(clientOn1, 'connect');
 
-    clientOn1.emit('event:join', { eventId });
+    clientOn1.emit('showtime:join', { showtimeId });
     await new Promise((r) => setTimeout(r, 100));
 
     const receivedPromise = waitForEvent(clientOn1, 'seats:update');
-    socketHandle2.io.to(eventRoom(eventId)).emit('seats:update', {
-      eventId,
+    socketHandle2.io.to(showtimeRoom(showtimeId)).emit('seats:update', {
+      showtimeId,
       seatIds: [seatId],
       status: 'HELD',
     });
 
     const payload = await receivedPromise;
     expect(payload).toEqual({
-      eventId,
+      showtimeId,
       seatIds: [seatId],
       status: 'HELD',
     });

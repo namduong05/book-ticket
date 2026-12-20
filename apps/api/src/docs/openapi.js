@@ -26,17 +26,14 @@ const openApiSpec = {
     '/api/auth/me': {
       get: { summary: 'Get current user profile', responses: { 200: { description: 'OK' } } },
     },
-    '/api/events': {
-      get: { summary: 'List events', responses: { 200: { description: 'OK' } } },
+    '/api/showtimes/{id}': {
+      get: { summary: 'Get showtime detail', responses: { 200: { description: 'OK' }, 404: { description: 'Not Found' } } },
     },
-    '/api/events/{eventId}': {
-      get: { summary: 'Get event detail', responses: { 200: { description: 'OK' }, 404: { description: 'Not Found' } } },
-    },
-    '/api/events/{eventId}/seats': {
-      get: { summary: 'Get event seat map with live statuses', responses: { 200: { description: 'OK' } } },
+    '/api/showtimes/{id}/seats': {
+      get: { summary: 'Get showtime seat map with live statuses', responses: { 200: { description: 'OK' } } },
     },
     '/api/bookings': {
-      get: { summary: 'List my bookings (cursor pagination)', responses: { 200: { description: 'OK' } } },
+      get: { summary: 'List my bookings by upcoming or past showtimes (cursor pagination)', responses: { 200: { description: 'OK' } } },
       post: { summary: 'Create a PENDING booking and hold seats', responses: { 201: { description: 'Created' }, 409: { description: 'Seat Unavailable' } } },
     },
     '/api/bookings/{id}': {

@@ -1,5 +1,5 @@
 import { Emitter } from '@socket.io/redis-emitter';
-import { eventRoom } from './socket.js';
+import { showtimeRoom } from './socket.js';
 
 /**
  * Create a realtime publisher backed by @socket.io/redis-emitter.
@@ -12,15 +12,15 @@ export function createRealtimePublisher({ redis }) {
 
   return {
     /**
-     * Broadcast seat status update to all clients in the event room.
-     * @param {string} eventId
+     * Broadcast seat status update to all clients in the showtime room.
+     * @param {string} showtimeId
      * @param {string[]} seatIds
      * @param {'AVAILABLE' | 'HELD' | 'SOLD'} status
      */
-    async publishSeatUpdate(eventId, seatIds, status) {
+    async publishSeatUpdate(showtimeId, seatIds, status) {
       if (seatIds.length === 0) return;
-      emitter.to(eventRoom(eventId)).emit('seats:update', {
-        eventId,
+      emitter.to(showtimeRoom(showtimeId)).emit('seats:update', {
+        showtimeId,
         seatIds,
         status,
       });

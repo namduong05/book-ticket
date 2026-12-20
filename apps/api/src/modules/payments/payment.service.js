@@ -6,7 +6,7 @@ import { chargeMockGateway } from './mock-gateway.js';
  * @param {object} deps
  * @param {import('@prisma/client').PrismaClient} deps.prisma
  * @param {ReturnType<import('../bookings/seat-hold.service.js').createSeatHoldService>} deps.seatHoldService
- * @param {{ publishSeatUpdate?: (eventId: string, seatIds: string[], status: string) => Promise<void> }} [deps.realtimePublisher]
+ * @param {{ publishSeatUpdate?: (showtimeId: string, seatIds: string[], status: string) => Promise<void> }} [deps.realtimePublisher]
  */
 export function createPaymentService({ prisma, seatHoldService, realtimePublisher = {} }) {
   return {
@@ -23,7 +23,7 @@ export function createPaymentService({ prisma, seatHoldService, realtimePublishe
 
       const txResult = await prisma.$transaction(async (tx) => {
         const rows = await tx.$queryRaw`
-          SELECT id, "userId", "eventId", status, "totalAmount", "expiresAt"
+          SELECT id, "userId", "showtimeId", status, "totalAmount", "expiresAt"
           FROM "Booking"
           WHERE id = ${bookingId}::uuid
           FOR UPDATE
@@ -93,7 +93,7 @@ export function createPaymentService({ prisma, seatHoldService, realtimePublishe
           });
           return {
             outcome: 'EXPIRED',
-            eventId: booking.eventId,
+            showtimeId: booking.showtimeId,
             seatIds: activeSeats.map((s) => s.seatId),
           };
         }
@@ -152,7 +152,7 @@ export function createPaymentService({ prisma, seatHoldService, realtimePublishe
 
         return {
           outcome: 'SUCCEEDED',
-          eventId: booking.eventId,
+          showtimeId: booking.showtimeId,
           seatIds: activeSeats.map((s) => s.seatId),
           booking: updatedBooking,
           payment,
@@ -161,9 +161,9 @@ export function createPaymentService({ prisma, seatHoldService, realtimePublishe
 
       if (txResult.outcome === 'EXPIRED') {
         if (txResult.seatIds.length > 0) {
-          await seatHoldService.releaseSeats(txResult.eventId, txResult.seatIds, bookingId);
+          await seatHoldService.releaseSeats(txResult.showtimeId, txResult.seatIds, bookingId);
           await realtimePublisher.publishSeatUpdate?.(
-            txResult.eventId,
+            txResult.showtimeId,
             txResult.seatIds,
             'AVAILABLE'
           );
@@ -176,8 +176,8 @@ export function createPaymentService({ prisma, seatHoldService, realtimePublishe
       }
 
       if (txResult.outcome === 'SUCCEEDED' && txResult.seatIds.length > 0) {
-        await seatHoldService.releaseSeats(txResult.eventId, txResult.seatIds, bookingId);
-        await realtimePublisher.publishSeatUpdate?.(txResult.eventId, txResult.seatIds, 'SOLD');
+        await seatHoldService.releaseSeats(txResult.showtimeId, txResult.seatIds, bookingId);
+        await realtimePublisher.publishSeatUpdate?.(txResult.showtimeId, txResult.seatIds, 'SOLD');
       }
 
       return {

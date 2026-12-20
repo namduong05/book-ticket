@@ -28,7 +28,7 @@ export function getAccessToken() {
   return accessToken;
 }
 
-async function refreshAccessToken() {
+export async function refreshSession() {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       const res = await fetch('/api/auth/refresh', {
@@ -41,7 +41,7 @@ async function refreshAccessToken() {
       }
       const data = await res.json();
       accessToken = data.accessToken ?? null;
-      return accessToken;
+      return data;
     })().finally(() => {
       refreshPromise = null;
     });
@@ -75,8 +75,8 @@ export async function apiFetch(path, options = {}) {
     path === '/api/auth/refresh' || path === '/api/auth/login' || path === '/api/auth/register';
 
   if (res.status === 401 && !_retried && !skipRefresh) {
-    const newToken = await refreshAccessToken();
-    if (newToken) {
+    const session = await refreshSession();
+    if (session?.accessToken) {
       return apiFetch(path, { ...options, _retried: true });
     }
   }

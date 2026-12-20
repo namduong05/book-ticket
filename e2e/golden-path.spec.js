@@ -34,6 +34,14 @@ test.describe('TicketRush Cinema E2E', () => {
 
     await page.getByRole('button', { name: 'Thanh toán' }).click();
     await expect(page.getByText('Đặt vé thành công!')).toBeVisible();
+    const movieTitle = await page.getByRole('heading', { level: 2 }).textContent();
+    await page.getByRole('link', { name: 'Xem vé của tôi' }).click();
+    await expect(page.getByText(movieTitle, { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Xem vé QR' }).click();
+    await expect(page).toHaveURL(/\/tickets\//);
+    await expect(page.getByRole('heading', { name: movieTitle })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('img', { name: 'Mã QR vé xem phim' })).toBeVisible();
   });
 
   test('seat contention: two browsers race for the same seat, only one wins', async ({
@@ -67,17 +75,31 @@ test.describe('TicketRush Cinema E2E', () => {
     await page1.locator(`button[data-seat-id="${seatId}"]`).click();
     await page2.locator(`button[data-seat-id="${seatId}"]`).click();
 
-    await Promise.all([
-      page1.getByRole('button', { name: 'Giữ chỗ' }).click(),
-      page2.getByRole('button', { name: 'Giữ chỗ' }).click(),
-    ]);
+    const clients = [page1, page2];
+    let releaseRequests;
+    const bothRequested = new Promise((resolve) => { releaseRequests = resolve; });
+    let requestCount = 0;
+    await Promise.all(clients.map((client) => client.route('**/api/bookings', async (route) => {
+      requestCount += 1;
+      if (requestCount === clients.length) releaseRequests();
+      await bothRequested;
+      await route.continue();
+    })));
 
-    const results = await Promise.all([
-      page1.waitForURL(/\/checkout\//).then(() => 'checkout').catch(() => 'conflict'),
-      page2.waitForURL(/\/checkout\//).then(() => 'checkout').catch(() => 'conflict'),
-    ]);
+    const bookingResponses = Promise.all(clients.map((client) =>
+      client.waitForResponse((response) =>
+        new URL(response.url()).pathname === '/api/bookings' && response.request().method() === 'POST'
+      )
+    ));
+    await Promise.all(clients.map((client) => client.getByRole('button', { name: 'Giữ chỗ' }).click()));
+    expect((await bookingResponses).map((response) => response.status()).sort()).toEqual([201, 409]);
 
-    expect(results.filter((r) => r === 'checkout')).toHaveLength(1);
+    await expect.poll(() =>
+      [page1, page2].filter((page) => new URL(page.url()).pathname.startsWith('/checkout/')).length
+    ).toBe(1);
+
+    const losingPage = [page1, page2].find((page) => new URL(page.url()).pathname.startsWith('/showtimes/'));
+    await expect(losingPage.getByRole('button', { name: 'Giữ chỗ' })).toBeDisabled();
 
     await ctx1.close();
     await ctx2.close();

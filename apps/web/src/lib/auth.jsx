@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiFetch, setAccessToken } from './api.js';
+import { apiFetch, refreshSession, setAccessToken } from './api.js';
 
 const AuthContext = createContext(null);
 
@@ -11,9 +11,8 @@ export function AuthProvider({ children }) {
     let active = true;
     (async () => {
       try {
-        const data = await apiFetch('/api/auth/refresh', { method: 'POST' });
+        const data = await refreshSession();
         if (active && data?.accessToken) {
-          setAccessToken(data.accessToken);
           setUser(data.user);
         }
       } catch {

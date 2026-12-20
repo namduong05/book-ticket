@@ -5,7 +5,7 @@ import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './lib/auth.jsx';
 import { CityProvider } from './lib/city.jsx';
 import { AdminPage } from './pages/AdminPage.jsx';
-import { CheckoutPage } from './pages/CheckoutPage.jsx';
+import { CheckoutPage } from './features/booking/CheckoutPage.jsx';
 import { CinemaDetailPage } from './pages/CinemaDetailPage.jsx';
 import { CinemasPage } from './pages/CinemasPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
@@ -14,9 +14,9 @@ import { MovieDetailPage } from './pages/MovieDetailPage.jsx';
 import { MoviesPage } from './pages/MoviesPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
-import { ShowtimePage } from './pages/ShowtimePage.jsx';
-import { TicketDetailPage } from './pages/TicketDetailPage.jsx';
-import { TicketsPage } from './pages/TicketsPage.jsx';
+import { ShowtimePage } from './features/booking/ShowtimePage.jsx';
+import { TicketDetailPage } from './features/booking/TicketDetailPage.jsx';
+import { TicketsPage } from './features/booking/TicketsPage.jsx';
 import { UiShowcasePage } from './pages/UiShowcasePage.jsx';
 
 const queryClient = new QueryClient({
@@ -28,14 +28,6 @@ const queryClient = new QueryClient({
     },
   },
 });
-
-function Placeholder({ title }) {
-  return (
-    <div className="rounded-[16px] border border-[#262C3F] bg-[#131722] p-6 text-sm text-[#9AA3B8]">
-      {title}
-    </div>
-  );
-}
 
 export function App() {
   return (

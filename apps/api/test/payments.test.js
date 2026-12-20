@@ -10,7 +10,7 @@ import { redis } from '../src/lib/redis.js';
 import { createExpiryHandlers } from '../src/modules/bookings/expiry.worker.js';
 import { buildHoldKey, createSeatHoldService } from '../src/modules/bookings/seat-hold.service.js';
 import { createPaymentService } from '../src/modules/payments/payment.service.js';
-import { resetDb } from './helpers.js';
+import { findBookableShowtime, resetDb } from './helpers.js';
 
 function signToken(user) {
   return jwt.sign({ sub: user.id, email: user.email, name: user.name }, env.JWT_ACCESS_SECRET, {
@@ -29,20 +29,20 @@ describe('POST /api/bookings/:id/pay (idempotent payment)', () => {
     await seed(prisma);
   });
 
-  async function createPendingBooking(user, seat) {
+  async function createPendingBooking(user, showtime, seat) {
     const res = await request(app)
       .post('/api/bookings')
       .set('Authorization', `Bearer ${signToken(user)}`)
-      .send({ eventId: seat.eventId, seatIds: [seat.id] });
+      .send({ showtimeId: showtime.id, seatIds: [seat.id] });
     expect(res.status).toBe(201);
     return res.body;
   }
 
   it('replays the same response and creates only 1 Payment when called twice with same Idempotency-Key', async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seat = await prisma.seat.findFirstOrThrow({ where: { eventId: event.id } });
+    const showtime = await findBookableShowtime();
+    const seat = await prisma.seat.findFirstOrThrow({ where: { hallId: showtime.hallId } });
     const user = await prisma.user.findFirstOrThrow();
-    const booking = await createPendingBooking(user, seat);
+    const booking = await createPendingBooking(user, showtime, seat);
 
     const key = randomUUID();
     const token = signToken(user);
@@ -67,10 +67,10 @@ describe('POST /api/bookings/:id/pay (idempotent payment)', () => {
   });
 
   it('returns 1 x 200 and 1 x 409 ALREADY_PAID for two concurrent requests with different keys', async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seat = await prisma.seat.findFirstOrThrow({ where: { eventId: event.id } });
+    const showtime = await findBookableShowtime();
+    const seat = await prisma.seat.findFirstOrThrow({ where: { hallId: showtime.hallId } });
     const user = await prisma.user.findFirstOrThrow();
-    const booking = await createPendingBooking(user, seat);
+    const booking = await createPendingBooking(user, showtime, seat);
     const token = signToken(user);
 
     const [r1, r2] = await Promise.all([
@@ -93,10 +93,10 @@ describe('POST /api/bookings/:id/pay (idempotent payment)', () => {
   });
 
   it('returns 400 when Idempotency-Key header is missing', async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seat = await prisma.seat.findFirstOrThrow({ where: { eventId: event.id } });
+    const showtime = await findBookableShowtime();
+    const seat = await prisma.seat.findFirstOrThrow({ where: { hallId: showtime.hallId } });
     const user = await prisma.user.findFirstOrThrow();
-    const booking = await createPendingBooking(user, seat);
+    const booking = await createPendingBooking(user, showtime, seat);
 
     const res = await request(app)
       .post(`/api/bookings/${booking.id}/pay`)
@@ -108,10 +108,10 @@ describe('POST /api/bookings/:id/pay (idempotent payment)', () => {
   });
 
   it('returns 402 on simulate=fail, keeps booking PENDING, and succeeds on retry with a new key', async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seat = await prisma.seat.findFirstOrThrow({ where: { eventId: event.id } });
+    const showtime = await findBookableShowtime();
+    const seat = await prisma.seat.findFirstOrThrow({ where: { hallId: showtime.hallId } });
     const user = await prisma.user.findFirstOrThrow();
-    const booking = await createPendingBooking(user, seat);
+    const booking = await createPendingBooking(user, showtime, seat);
     const token = signToken(user);
 
     const failRes = await request(app)
@@ -137,10 +137,10 @@ describe('POST /api/bookings/:id/pay (idempotent payment)', () => {
   });
 
   it('returns 410 BOOKING_EXPIRED and releases seat when paying after expiresAt', async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seat = await prisma.seat.findFirstOrThrow({ where: { eventId: event.id } });
+    const showtime = await findBookableShowtime();
+    const seat = await prisma.seat.findFirstOrThrow({ where: { hallId: showtime.hallId } });
     const user = await prisma.user.findFirstOrThrow();
-    const booking = await createPendingBooking(user, seat);
+    const booking = await createPendingBooking(user, showtime, seat);
 
     await prisma.booking.update({
       where: { id: booking.id },
@@ -158,14 +158,14 @@ describe('POST /api/bookings/:id/pay (idempotent payment)', () => {
 
     const updated = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
     expect(updated.status).toBe('EXPIRED');
-    expect(await redis.get(buildHoldKey(event.id, seat.id))).toBeNull();
+    expect(await redis.get(buildHoldKey(showtime.id, seat.id))).toBeNull();
   });
 
   it('returns 403 when another user attempts to pay for a booking', async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seat = await prisma.seat.findFirstOrThrow({ where: { eventId: event.id } });
+    const showtime = await findBookableShowtime();
+    const seat = await prisma.seat.findFirstOrThrow({ where: { hallId: showtime.hallId } });
     const users = await prisma.user.findMany();
-    const booking = await createPendingBooking(users[0], seat);
+    const booking = await createPendingBooking(users[0], showtime, seat);
 
     const res = await request(app)
       .post(`/api/bookings/${booking.id}/pay`)
@@ -180,8 +180,8 @@ describe('POST /api/bookings/:id/pay (idempotent payment)', () => {
   it(
     'stays consistent across 20 concurrent payBooking vs expireBooking races',
     async () => {
-    const event = await prisma.event.findFirstOrThrow();
-    const seats = await prisma.seat.findMany({ where: { eventId: event.id }, take: 20 });
+    const showtime = await findBookableShowtime();
+    const seats = await prisma.seat.findMany({ where: { hallId: showtime.hallId }, take: 20 });
     const user = await prisma.user.findFirstOrThrow();
 
     for (let i = 0; i < 20; i += 1) {
@@ -191,12 +191,12 @@ describe('POST /api/bookings/:id/pay (idempotent payment)', () => {
         data: {
           id: bookingId,
           userId: user.id,
-          eventId: event.id,
+          showtimeId: showtime.id,
           status: 'PENDING',
-          totalAmount: seat.price,
+          totalAmount: showtime.basePrice,
           expiresAt: new Date(Date.now() + 20),
           bookingSeats: {
-            create: { seatId: seat.id, isActive: true },
+            create: { seatId: seat.id, showtimeId: showtime.id, price: showtime.basePrice, isActive: true },
           },
         },
       });

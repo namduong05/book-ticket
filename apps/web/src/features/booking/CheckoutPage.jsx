@@ -1,10 +1,10 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { TicketCard } from '../components/TicketCard.jsx';
-import { Button, ErrorState, Skeleton } from '../components/ui/index.js';
-import { useCountdown } from '../hooks/useCountdown.js';
-import { apiFetch } from '../lib/api.js';
+import { TicketCard } from './TicketCard.jsx';
+import { Button, ErrorState, Skeleton } from '../../components/ui/index.js';
+import { useCountdown } from './useCountdown.js';
+import { apiFetch } from '../../lib/api.js';
 
 function formatTimer(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -15,13 +15,15 @@ function formatTimer(seconds) {
 export function CheckoutPage() {
   const { bookingId } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const bookingKey = ['booking', bookingId];
   const idempotencyKeyRef = useRef(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [expiredNotice, setExpiredNotice] = useState(false);
   const [paidBooking, setPaidBooking] = useState(null);
 
   const bookingQuery = useQuery({
-    queryKey: ['booking', bookingId],
+    queryKey: bookingKey,
     queryFn: () => apiFetch(`/api/bookings/${bookingId}`),
   });
 
@@ -47,7 +49,10 @@ export function CheckoutPage() {
     },
     onSuccess: (res) => {
       idempotencyKeyRef.current = null;
-      setPaidBooking({ ...booking, ...res?.booking, status: 'CONFIRMED' });
+      const confirmed = { ...booking, ...res?.booking, status: 'CONFIRMED' };
+      setPaidBooking(confirmed);
+      queryClient.setQueryData(bookingKey, { booking: confirmed });
+      queryClient.invalidateQueries({ queryKey: ['my-tickets'] });
     },
     onError: (err) => {
       if (err.status === 410) {
@@ -70,7 +75,9 @@ export function CheckoutPage() {
       apiFetch(`/api/bookings/${bookingId}/cancel`, {
         method: 'POST',
       }),
-    onSuccess: () => {
+    onSuccess: ({ booking: cancelled }) => {
+      queryClient.setQueryData(bookingKey, { booking: { ...booking, ...cancelled } });
+      queryClient.invalidateQueries({ queryKey: ['my-tickets'] });
       navigate('/movies');
     },
     onError: (err) => {

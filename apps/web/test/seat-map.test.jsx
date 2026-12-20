@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SeatMap } from '../src/components/SeatMap.jsx';
 import { AuthProvider } from '../src/lib/auth.jsx';
-import { ShowtimePage } from '../src/pages/ShowtimePage.jsx';
+import { ShowtimePage } from '../src/features/booking/ShowtimePage.jsx';
 
 describe('SeatMap & ShowtimePage realtime updates (C10)', () => {
   const originalFetch = globalThis.fetch;

@@ -1,9 +1,10 @@
+import { formatDateTimeVN } from './formatDateTimeVN.js';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ReviewModal } from '../components/ReviewModal.jsx';
-import { Badge, Button, EmptyState, ErrorState, Skeleton, Tabs } from '../components/ui/index.js';
-import { apiFetch } from '../lib/api.js';
+import { ReviewModal } from '../../components/ReviewModal.jsx';
+import { Badge, Button, EmptyState, ErrorState, Skeleton, Tabs } from '../../components/ui/index.js';
+import { apiFetch } from '../../lib/api.js';
 
 const STATUS_LABEL = {
   PENDING: 'Chờ thanh toán',
@@ -11,18 +12,6 @@ const STATUS_LABEL = {
   CANCELLED: 'Đã huỷ',
   EXPIRED: 'Hết hạn',
 };
-
-function formatDateTimeVN(iso) {
-  return new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(iso));
-}
 
 export function TicketsPage() {
   const queryClient = useQueryClient();

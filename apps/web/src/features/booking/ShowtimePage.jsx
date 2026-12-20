@@ -1,31 +1,23 @@
+import { formatDateTimeVN } from './formatDateTimeVN.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { SeatMap } from '../components/SeatMap.jsx';
-import { Badge, Button, ErrorState, Skeleton } from '../components/ui/index.js';
-import { apiFetch } from '../lib/api.js';
-import { useAuth } from '../lib/auth.jsx';
+import { SeatMap } from '../../components/SeatMap.jsx';
+import { Badge, Button, ErrorState, Skeleton } from '../../components/ui/index.js';
+import { apiFetch } from '../../lib/api.js';
+import { useAuth } from '../../lib/auth.jsx';
 
 const MAX_SEATS = 8;
 
-function formatDateTimeVN(iso) {
-  return new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(iso));
-}
+const connectSocket = () => io();
 
-export function ShowtimePage({ createSocket = () => io() }) {
+export function ShowtimePage({ createSocket = connectSocket }) {
   const { id: showtimeId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
 
   const [selectedIds, setSelectedIds] = useState([]);
   const [errorMsg, setErrorMsg] = useState('');
@@ -80,7 +72,8 @@ export function ShowtimePage({ createSocket = () => io() }) {
         body: JSON.stringify({ showtimeId, seatIds }),
       }),
     onSuccess: (booking) => {
-      navigate(`/checkout/${booking.id}`, { state: { booking } });
+      queryClient.invalidateQueries({ queryKey: ['my-tickets'] });
+      navigate(`/checkout/${booking.id}`);
     },
     onError: (err) => {
       setErrorMsg(err.message || 'Không thể giữ chỗ');
@@ -107,7 +100,7 @@ export function ShowtimePage({ createSocket = () => io() }) {
 
   function handleHold() {
     if (!user) {
-      navigate('/login');
+      navigate('/login', { state: { from: location } });
       return;
     }
     if (selectedIds.length === 0) return;
@@ -181,7 +174,7 @@ export function ShowtimePage({ createSocket = () => io() }) {
           </p>
         </div>
         <Button
-          disabled={selectedIds.length === 0}
+          disabled={loading || selectedIds.length === 0}
           loading={holdMutation.isPending}
           onClick={handleHold}
         >

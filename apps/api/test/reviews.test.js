@@ -73,11 +73,11 @@ describe('Gated movie reviews (C03)', () => {
         passwordHash: 'hash',
       },
     });
-    const movie = await prisma.movie.findFirstOrThrow();
     const pastShowtime = await prisma.showtime.findFirstOrThrow({
-      where: { movieId: movie.id, endsAt: { lt: new Date() } },
-      include: { hall: { include: { cinema: true } } },
+      where: { endsAt: { lt: new Date() } },
+      include: { movie: true, hall: { include: { cinema: true } } },
     });
+    const { movie } = pastShowtime;
 
     await prisma.booking.create({
       data: {
@@ -90,6 +90,15 @@ describe('Gated movie reviews (C03)', () => {
     });
 
     const token = signToken(user);
+    const getPastTickets = () => request(app)
+      .get('/api/bookings?scope=past')
+      .set('Authorization', `Bearer ${token}`);
+    const pastTickets = await getPastTickets();
+    expect(pastTickets.status).toBe(200);
+    expect(pastTickets.body.items).toMatchObject([
+      { reviewable: true, alreadyReviewed: false, showtime: { id: pastShowtime.id } },
+    ]);
+
     const beforeMovie = await prisma.movie.findUniqueOrThrow({ where: { id: movie.id } });
 
     // 20 concurrent review creations -> exactly 1 x 201, others 409 or 429
@@ -107,6 +116,11 @@ describe('Gated movie reviews (C03)', () => {
     expect(created[0].body.review.authorName).toBe('Nguyễn H.');
     expect(created[0].body.review.watchedAt.cinemaName).toBe(pastShowtime.hall.cinema.name);
     expect(JSON.stringify(created[0].body)).not.toContain('eligible@ticketrush.dev');
+
+    const reviewedTickets = await getPastTickets();
+    expect(reviewedTickets.body.items).toMatchObject([
+      { reviewable: false, alreadyReviewed: true },
+    ]);
 
     const afterCreate = await prisma.movie.findUniqueOrThrow({ where: { id: movie.id } });
     expect(afterCreate.ratingCount).toBe(beforeMovie.ratingCount + 1);

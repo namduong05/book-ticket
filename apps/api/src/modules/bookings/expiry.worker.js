@@ -7,21 +7,21 @@ import { createBullRedisConnection, EXPIRY_QUEUE_NAME } from './expiry.queue.js'
  * @param {object} deps
  * @param {import('@prisma/client').PrismaClient} deps.prisma
  * @param {ReturnType<import('./seat-hold.service.js').createSeatHoldService>} deps.seatHoldService
- * @param {{ publishSeatUpdate?: (eventId: string, seatIds: string[], status: string) => Promise<void> }} [deps.realtimePublisher]
+ * @param {{ publishSeatUpdate?: (showtimeId: string, seatIds: string[], status: string) => Promise<void> }} [deps.realtimePublisher]
  */
 export function createExpiryHandlers({ prisma, seatHoldService, realtimePublisher = {} }) {
   /**
    * Idempotently expire a single PENDING booking if it is past expiresAt.
    * Uses SELECT ... FOR UPDATE to serialize against concurrent payment.
    * @param {string} bookingId
-   * @returns {Promise<{ expired: boolean, eventId?: string, seatIds?: string[] }>}
+   * @returns {Promise<{ expired: boolean, showtimeId?: string, seatIds?: string[] }>}
    */
   async function expireBooking(bookingId) {
     const now = new Date();
 
     const result = await prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw`
-        SELECT id, status, "eventId", "expiresAt"
+        SELECT id, status, "showtimeId", "expiresAt"
         FROM "Booking"
         WHERE id = ${bookingId}::uuid
         FOR UPDATE
@@ -52,13 +52,13 @@ export function createExpiryHandlers({ prisma, seatHoldService, realtimePublishe
         data: { isActive: false },
       });
 
-      return { expired: true, eventId: booking.eventId, seatIds };
+      return { expired: true, showtimeId: booking.showtimeId, seatIds };
     });
 
     if (result.expired && result.seatIds.length > 0) {
-      await seatHoldService.releaseSeats(result.eventId, result.seatIds, bookingId);
+      await seatHoldService.releaseSeats(result.showtimeId, result.seatIds, bookingId);
       if (typeof realtimePublisher.publishSeatUpdate === 'function') {
-        await realtimePublisher.publishSeatUpdate(result.eventId, result.seatIds, 'AVAILABLE');
+        await realtimePublisher.publishSeatUpdate(result.showtimeId, result.seatIds, 'AVAILABLE');
       }
     }
 

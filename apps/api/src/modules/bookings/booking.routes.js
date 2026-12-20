@@ -31,6 +31,7 @@ export function createBookingRouter({ bookingService, paymentService, redis }) {
     try {
       const result = await bookingService.listMyBookings({
         userId: req.user.id,
+        scope: req.validatedQuery.scope,
         cursor: req.validatedQuery.cursor,
         limit: req.validatedQuery.limit,
       });
@@ -72,47 +73,10 @@ export function createBookingRouter({ bookingService, paymentService, redis }) {
     try {
       const booking = await bookingService.createBooking({
         userId: req.user.id,
-        eventId: req.body.eventId,
+        showtimeId: req.body.showtimeId,
         seatIds: req.body.seatIds,
       });
       res.status(201).json(booking);
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.get('/', validate({ query: listBookingsQuerySchema }), async (req, res, next) => {
-    try {
-      const result = await bookingService.listMyBookings({
-        userId: req.user.id,
-        cursor: req.validatedQuery.cursor,
-        limit: req.validatedQuery.limit,
-      });
-      res.status(200).json(result);
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.get('/:id', validate({ params: bookingIdParamsSchema }), async (req, res, next) => {
-    try {
-      const booking = await bookingService.getBookingById({
-        bookingId: req.params.id,
-        userId: req.user.id,
-      });
-      res.status(200).json({ booking });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.post('/:id/cancel', validate({ params: bookingIdParamsSchema }), async (req, res, next) => {
-    try {
-      const booking = await bookingService.cancelBooking({
-        bookingId: req.params.id,
-        userId: req.user.id,
-      });
-      res.status(200).json({ booking });
     } catch (err) {
       next(err);
     }

@@ -1,5 +1,6 @@
+import { formatDateTimeVN } from './formatDateTimeVN.js';
 import { QRCodeSVG } from 'qrcode.react';
-import { Badge } from './ui/index.js';
+import { Badge } from '../../components/ui/index.js';
 
 export function TicketCard({ booking }) {
   const showtime = booking.showtime || {};
@@ -22,15 +23,7 @@ export function TicketCard({ booking }) {
           {showtime.startsAt && (
             <p className="text-sm text-[#F3F4F8]">
               Suất chiếu:{' '}
-              {new Intl.DateTimeFormat('vi-VN', {
-                timeZone: 'Asia/Ho_Chi_Minh',
-                weekday: 'short',
-                day: '2-digit',
-                month: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false,
-              }).format(new Date(showtime.startsAt))}
+              {formatDateTimeVN(showtime.startsAt)}
             </p>
           )}
           <p className="text-sm text-[#9AA3B8]">
@@ -45,7 +38,7 @@ export function TicketCard({ booking }) {
         </div>
 
         <div className="flex flex-col items-center gap-2 rounded-[16px] bg-white p-3">
-          <QRCodeSVG value={booking.id} size={120} />
+          <QRCodeSVG value={booking.id} size={120} role="img" title="Mã QR vé xem phim" />
           <span className="font-mono text-[10px] text-slate-600">{booking.id.slice(0, 8)}</span>
         </div>
       </div>

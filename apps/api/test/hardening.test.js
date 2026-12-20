@@ -43,21 +43,21 @@ describe('Hardening & OpenAPI docs', () => {
   it('rate limits POST /api/bookings after 20 requests per minute with Retry-After', async () => {
     const user = await prisma.user.findFirstOrThrow();
     const token = signToken(user);
-    const missingEventId = randomUUID();
+    const missingShowtimeId = randomUUID();
     const missingSeatId = randomUUID();
 
     for (let i = 0; i < 20; i += 1) {
       const res = await request(app)
         .post('/api/bookings')
         .set('Authorization', `Bearer ${token}`)
-        .send({ eventId: missingEventId, seatIds: [missingSeatId] });
+        .send({ showtimeId: missingShowtimeId, seatIds: [missingSeatId] });
       expect(res.status).toBe(404);
     }
 
     const limitedRes = await request(app)
       .post('/api/bookings')
       .set('Authorization', `Bearer ${token}`)
-      .send({ eventId: missingEventId, seatIds: [missingSeatId] });
+      .send({ showtimeId: missingShowtimeId, seatIds: [missingSeatId] });
 
     expect(limitedRes.status).toBe(429);
     expect(limitedRes.body.error.code).toBe('RATE_LIMITED');

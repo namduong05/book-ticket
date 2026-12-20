@@ -5,16 +5,16 @@ import { z } from 'zod';
 import { env } from '../../config/env.js';
 
 const roomPayloadSchema = z.object({
-  eventId: z.string().uuid(),
+  showtimeId: z.string().uuid(),
 });
 
 /**
- * Build Socket.IO room name for an event.
- * @param {string} eventId
+ * Build Socket.IO room name for a showtime.
+ * @param {string} showtimeId
  * @returns {string}
  */
-export function eventRoom(eventId) {
-  return `event:${eventId}`;
+export function showtimeRoom(showtimeId) {
+  return `showtime:${showtimeId}`;
 }
 
 /**
@@ -41,17 +41,17 @@ export function attachSocketServer(
   io.adapter(createAdapter(pubClient, subClient));
 
   io.on('connection', (socket) => {
-    socket.on('event:join', (payload) => {
+    socket.on('showtime:join', (payload) => {
       const parsed = roomPayloadSchema.safeParse(payload);
       if (parsed.success) {
-        socket.join(eventRoom(parsed.data.eventId));
+        socket.join(showtimeRoom(parsed.data.showtimeId));
       }
     });
 
-    socket.on('event:leave', (payload) => {
+    socket.on('showtime:leave', (payload) => {
       const parsed = roomPayloadSchema.safeParse(payload);
       if (parsed.success) {
-        socket.leave(eventRoom(parsed.data.eventId));
+        socket.leave(showtimeRoom(parsed.data.showtimeId));
       }
     });
   });
