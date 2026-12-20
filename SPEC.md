@@ -1,8 +1,6 @@
-> ĐỌC THÊM SPEC_CINEMA.md. Khi hai file mâu thuẫn, SPEC_CINEMA.md thắng.
+# BookTickets — Đặc tả hệ thống đặt vé xem phim
 
-# TicketRush — Hệ thống đặt vé chống đặt trùng (SPEC cho AI Agent)
-
-> File này là **nguồn sự thật duy nhất** của dự án. AI Agent đọc toàn bộ file, sau đó làm lần lượt từng task ở mục 8.
+> File này hợp nhất đặc tả đặt vé ban đầu và đặc tả rạp phim. Phụ lục A mô tả miền rạp phim và lộ trình cập nhật, được ưu tiên cho các nội dung trùng lặp. Các chỉ dẫn liên quan đến tương tác Git, phân quyền và kiểm tra cần tuân theo yêu cầu hiện hành của người dùng và môi trường.
 > Mỗi task = **implement → test → lint → cập nhật PROGRESS.md + docs/NOTES.md → commit**.
 
 ---
@@ -11,10 +9,10 @@
 
 Bài toán: **nhiều người cùng giành một ghế** — hệ thống tuyệt đối không bán trùng, ghế giữ chỗ tự nhả sau khi hết hạn, thanh toán không bị trừ tiền hai lần.
 
-Ba lớp phòng thủ (đây là phần phải hiểu sâu để phỏng vấn):
+Ba lớp phòng thủ chính (đây là phần phải hiểu sâu để phỏng vấn):
 
 1. **Redis atomic hold** (Lua script, all-or-nothing, TTL): chặn nhanh, giảm tải cho DB.
-2. **Postgres partial unique index** trên `BookingSeat(seatId) WHERE isActive`: lớp bảo vệ cuối cùng, đúng ngay cả khi Redis mất dữ liệu.
+2. **Postgres partial unique index** trên `BookingSeat(showtimeId, seatId) WHERE isActive`: lớp bảo vệ cuối cùng, đúng ngay cả khi Redis mất dữ liệu.
 3. **Row lock `SELECT ... FOR UPDATE`** + **idempotency key** khi thanh toán: tránh race giữa "thanh toán" và "hết hạn", tránh trừ tiền hai lần.
 
 Bằng chứng để ghi lên CV: script load test chứng minh N request đồng thời vào cùng một ghế → đúng 1 thành công, kết quả ghi ở `docs/LOADTEST.md`.
@@ -115,7 +113,7 @@ Bằng chứng để ghi lên CV: script load test chứng minh N request đồn
 ## 4. Cấu trúc thư mục
 
 ```
-ticketrush/
+booktickets/
 ├─ apps/
 │  ├─ api/
 │  │  ├─ prisma/ (schema.prisma, migrations/, seed.js)
@@ -159,13 +157,13 @@ Quy ước npm: dùng **npm workspaces** (`package.json` gốc có `"workspaces"
 NODE_ENV=development
 PORT=3002
 LOG_LEVEL=info
-DATABASE_URL=postgresql://ticketrush:ticketrush@localhost:5434/ticketrush
+DATABASE_URL=postgresql://ticketrush:ticketrush@127.0.0.1:5434/ticketrush
 REDIS_URL=redis://localhost:6381/0
 JWT_ACCESS_SECRET=change-me-min-32-chars-change-me-min-32
 JWT_ACCESS_TTL=15m
 REFRESH_TTL_DAYS=7
 HOLD_TTL_SECONDS=300
-MAX_SEATS_PER_BOOKING=6
+MAX_SEATS_PER_BOOKING=8
 CORS_ORIGIN=http://localhost:5175
 ```
 
@@ -175,90 +173,201 @@ CORS_ORIGIN=http://localhost:5175
 
 ## 6. Thiết kế
 
-### 6.1 Data model (Prisma, Agent hoàn thiện relation)
+### 6.1 Data model (Prisma, Agent hoàn thiện relation và index)
 
 ```prisma
-enum BookingStatus { PENDING CONFIRMED CANCELLED EXPIRED }
-enum PaymentStatus { SUCCEEDED FAILED }
+enum Role           { USER ADMIN }
+enum AgeRating      { P K T13 T16 T18 }          // quy ước phân loại phim VN
+enum HallFormat     { TWO_D THREE_D IMAX FOUR_DX }
+enum SeatType       { STANDARD VIP COUPLE }
+enum ShowtimeStatus { SCHEDULED CANCELLED }
+enum BookingStatus  { PENDING CONFIRMED CANCELLED EXPIRED }
+enum PaymentStatus  { SUCCEEDED FAILED }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
+  id String @id @default(uuid()) @db.Uuid
+  email String @unique
   passwordHash String
-  name         String
-  createdAt    DateTime @default(now())
-  bookings     Booking[]
+  name String
+  displayName String @default("")
+  role Role @default(USER)
+  createdAt DateTime @default(now())
+  bookings Booking[]
+  reviews Review[]
 }
 
-model Event {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String
-  venue     String
-  startsAt  DateTime
-  createdAt DateTime @default(now())
-  seats     Seat[]
-  bookings  Booking[]
+model City   { id String @id @default(uuid()) @db.Uuid  name String  slug String @unique  cinemas Cinema[] }
+
+model Cinema {
+  id String @id @default(uuid()) @db.Uuid
+  cityId String @db.Uuid
+  name String
+  slug String @unique
+  address String
+  district String
+  phone String
+  description String
+  amenities String[]            // ["Dolby Atmos","Ghế massage","Bãi đậu xe"]
+  openingHours String           // "08:00 - 23:30"
+  imageUrl String
+  latitude Float?  longitude Float?
+  halls Hall[]
+  @@index([cityId])
+}
+
+model Hall {
+  id String @id @default(uuid()) @db.Uuid
+  cinemaId String @db.Uuid
+  name String                   // "Phòng 3"
+  format HallFormat
+  rowCount Int
+  colCount Int
+  seats Seat[]
+  showtimes Showtime[]
+  @@unique([cinemaId, name])
 }
 
 model Seat {
-  id      String @id @default(uuid()) @db.Uuid
-  eventId String @db.Uuid
-  label   String            // "A1"
-  row     String            // "A"
-  number  Int
-  price   Int               // VND
-  // relations...
-  @@unique([eventId, label])
-  @@index([eventId])
+  id String @id @default(uuid()) @db.Uuid
+  hallId String @db.Uuid
+  label String                  // "F7"
+  row String
+  number Int
+  type SeatType @default(STANDARD)
+  @@unique([hallId, label])
+}
+
+model Movie {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  tmdbId Int? @unique           // ID TMDB, dùng khi nhập và cập nhật phim
+  title String
+  originalTitle String?
+  synopsis String
+  durationMin Int
+  genres String[]
+  ageRating AgeRating
+  releaseDate DateTime @db.Date
+  language String               // ngôn ngữ gốc
+  director String
+  cast String[]
+  posterUrl String
+  backdropUrl String
+  trailerUrl String?            // chỉ nhận URL YouTube embed; có thể rỗng
+  isFeatured Boolean @default(false)
+  featuredOrder Int?
+  ratingSum Int @default(0)     // tổng sao, trung bình = ratingSum / ratingCount
+  ratingCount Int @default(0)
+  showtimes Showtime[]
+  reviews Review[]
+  @@index([releaseDate])
+}
+
+model Showtime {
+  id String @id @default(uuid()) @db.Uuid
+  movieId String @db.Uuid
+  hallId String @db.Uuid
+  startsAt DateTime
+  endsAt DateTime               // startsAt + durationMin + quảng cáo (15 phút)
+  audio String                  // "Phụ đề Việt" | "Lồng tiếng" | "Gốc"
+  basePrice Int                 // giá ghế STANDARD, VND
+  status ShowtimeStatus @default(SCHEDULED)
+  @@index([movieId, startsAt])
+  @@index([hallId, startsAt])
 }
 
 model Booking {
-  id          String        @id @db.Uuid     // do app sinh (cần có trước khi hold Redis)
-  userId      String        @db.Uuid
-  eventId     String        @db.Uuid
-  status      BookingStatus @default(PENDING)
+  id String @id @db.Uuid
+  userId String @db.Uuid
+  showtimeId String @db.Uuid
+  status BookingStatus @default(PENDING)
   totalAmount Int
-  expiresAt   DateTime?                      // null khi CONFIRMED
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  // relations...
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  bookingSeats BookingSeat[]
+  payments Payment[]
+  review Review?
   @@index([userId, createdAt])
   @@index([status, expiresAt])
 }
 
-model BookingSeat {
-  id        String  @id @default(uuid()) @db.Uuid
-  bookingId String  @db.Uuid
-  seatId    String  @db.Uuid
-  isActive  Boolean @default(true)          // false khi booking CANCELLED/EXPIRED
-  // relations...
-  @@index([bookingId])
-  @@index([seatId])
-  // Partial unique index tạo bằng SQL thô trong migration (xem dưới)
-}
-
 model Payment {
-  id             String        @id @default(uuid()) @db.Uuid
-  bookingId      String        @db.Uuid
-  amount         Int
-  status         PaymentStatus
+  id String @id @default(uuid()) @db.Uuid
+  bookingId String @db.Uuid
+  amount Int
+  status PaymentStatus
   idempotencyKey String
-  createdAt      DateTime      @default(now())
-  // relations...
+  createdAt DateTime @default(now())
   @@unique([bookingId, idempotencyKey])
 }
+
+model BookingSeat {
+  id String @id @default(uuid()) @db.Uuid
+  bookingId String @db.Uuid
+  showtimeId String @db.Uuid     // phi chuẩn hoá có chủ ý để tạo partial unique
+  seatId String @db.Uuid
+  price Int                      // giá đã chụp tại thời điểm đặt
+  isActive Boolean @default(true)
+  @@index([bookingId])
+}
+
+model Review {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  movieId String @db.Uuid
+  bookingId String @unique @db.Uuid   // bằng chứng đã mua vé
+  rating Int                          // 1..5
+  title String?
+  content String
+  isHidden Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([userId, movieId])         // mỗi người 1 review / phim
+  @@index([movieId, createdAt])
+  @@index([movieId, rating])
+}
+
+model MovieDailyStat {            // snapshot lượt xem từ Redis (C04)
+  movieId String @db.Uuid
+  date DateTime @db.Date
+  views Int @default(0)
+  @@id([movieId, date])
+}
 ```
 
-Migration SQL thô (thêm vào file migration):
+SQL thô thêm vào migration:
 
 ```sql
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+CREATE EXTENSION IF NOT EXISTS unaccent;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+-- 1) Hai suất chiếu không được chồng giờ trong cùng một phòng (suất đã huỷ thì bỏ qua)
+ALTER TABLE "Showtime" ADD CONSTRAINT showtime_no_overlap
+  EXCLUDE USING gist ("hallId" WITH =, tsrange("startsAt", "endsAt") WITH &&)
+  WHERE ("status" = 'SCHEDULED');
+
+-- 2) Chống bán trùng ghế TRONG CÙNG suất chiếu
 CREATE UNIQUE INDEX "booking_seat_active_unique"
-  ON "BookingSeat" ("seatId") WHERE "isActive" = true;
+  ON "BookingSeat" ("showtimeId", "seatId") WHERE "isActive" = true;
+
+-- 3) Rating hợp lệ
+ALTER TABLE "Review" ADD CONSTRAINT review_rating_range CHECK ("rating" BETWEEN 1 AND 5);
+
+-- 4) Tìm kiếm không dấu (hàm immutable bọc unaccent để dùng được trong index)
+CREATE OR REPLACE FUNCTION immutable_unaccent(text) RETURNS text
+  LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT public.unaccent('public.unaccent', $1) $$;
+CREATE INDEX movie_title_trgm ON "Movie" USING gin (immutable_unaccent(lower("title")) gin_trgm_ops);
 ```
+
+> Lưu ý: image `postgres:16-alpine` có sẵn các extension trong `contrib`. Nếu `CREATE EXTENSION` lỗi, Agent kiểm tra và đổi sang `postgres:16` (ghi vào NOTES).
+
+---
 
 ### 6.2 Trạng thái ghế (tính khi đọc, không lưu cột riêng)
 - `SOLD`: có `BookingSeat.isActive` thuộc booking `CONFIRMED`.
-- `HELD`: không SOLD và có key Redis `hold:{eventId}:{seatId}`.
+- `HELD`: không SOLD và có key Redis `hold:{showtimeId}:{seatId}`.
 - `AVAILABLE`: còn lại.
 
 Booking: `PENDING → CONFIRMED` (thanh toán OK) | `PENDING → CANCELLED` (user huỷ) | `PENDING → EXPIRED` (quá hạn). Trạng thái cuối không đổi nữa.
@@ -267,7 +376,7 @@ Booking: `PENDING → CONFIRMED` (thanh toán OK) | `PENDING → CANCELLED` (use
 
 | Key | Giá trị | TTL | Ý nghĩa |
 |---|---|---|---|
-| `hold:{eventId}:{seatId}` | `bookingId` | `HOLD_TTL_SECONDS` | Ghế đang được giữ |
+| `hold:{showtimeId}:{seatId}` | `bookingId` | `HOLD_TTL_SECONDS` | Ghế đang được giữ |
 | `refresh:{userId}:{tokenId}` | hash của refresh token | `REFRESH_TTL_DAYS` | Refresh token hợp lệ |
 | `refresh:used:{tokenId}` | `1` | `REFRESH_TTL_DAYS` | Phát hiện dùng lại token cũ (reuse detection) |
 | BullMQ | `bull:*` | do BullMQ | Queue hết hạn booking |
@@ -300,7 +409,7 @@ return 1
 ### 6.5 Luồng chính
 
 **Tạo booking (giữ chỗ)** `POST /api/bookings`
-1. Validate `seatIds` (1..`MAX_SEATS_PER_BOOKING`, không trùng, thuộc đúng event).
+1. Validate `seatIds` (1..`MAX_SEATS_PER_BOOKING`, không trùng, thuộc đúng phòng của suất chiếu).
 2. `bookingId = randomUUID()`.
 3. Chạy Lua hold (holder = `bookingId`). Trả 0 → `409 SEAT_UNAVAILABLE`. Redis lỗi → `503 SERVICE_UNAVAILABLE`.
 4. Transaction Postgres:
@@ -331,16 +440,13 @@ return 1
 | POST | `/api/auth/refresh` | cookie | Xoay refresh token, trả access token mới |
 | POST | `/api/auth/logout` | cookie | Huỷ refresh token |
 | GET | `/api/auth/me` | Bearer | Thông tin user |
-| GET | `/api/events` | - | Danh sách sự kiện |
-| GET | `/api/events/:eventId` | - | Chi tiết |
-| GET | `/api/events/:eventId/seats` | - | `[{id,label,row,number,price,status}]` |
-| POST | `/api/bookings` | Bearer | `{eventId,seatIds[]}` → 201 `{id,status,expiresAt,totalAmount,seats}` |
-| GET | `/api/bookings` | Bearer | Booking của tôi (cursor pagination) |
+| POST | `/api/bookings` | Bearer | `{showtimeId,seatIds[]}` → 201 `{id,status,expiresAt,totalAmount,seats}` |
+| GET | `/api/bookings` | Bearer | Booking của tôi (`scope=upcoming|past`, cursor pagination) |
 | GET | `/api/bookings/:id` | Bearer | Chi tiết (chỉ chủ sở hữu) |
 | POST | `/api/bookings/:id/pay` | Bearer | Header `Idempotency-Key`, body `{simulate?: "success"\|"fail"}` |
 | POST | `/api/bookings/:id/cancel` | Bearer | Huỷ booking `PENDING` |
 
-Socket.IO: client emit `event:join {eventId}` / `event:leave`; server emit tới room `event:{eventId}` sự kiện `seats:update {eventId, seatIds, status}`.
+Socket.IO: client emit `showtime:join {showtimeId}` / `showtime:leave`; server emit tới room `showtime:{showtimeId}` sự kiện `seats:update {showtimeId, seatIds, status}`.
 
 ### 6.7 Định dạng lỗi và mã lỗi
 
@@ -390,7 +496,9 @@ volumes:
 
 ---
 
-## 8. Danh sách task
+## 8. Danh sách task ban đầu (lưu trữ)
+
+Các task thay thế và yêu cầu cập nhật nằm trong phụ lục A, mục 9–10.
 
 Ký hiệu: **[MUST]** bắt buộc cho CV, **[NICE]** làm nếu còn thời gian. Mỗi task nhỏ để Agent hoàn thành trong 1 phiên.
 
@@ -528,3 +636,421 @@ Ký hiệu: **[MUST]** bắt buộc cho CV, **[NICE]** làm nếu còn thời gi
 11. Muốn chạy 3 instance API thì phải đổi gì? (Socket.IO Redis adapter, worker tách riêng, sticky session)
 12. Tại sao tiền dùng số nguyên? Tại sao chọn cursor pagination thay vì offset?
 13. Với 100.000 ghế và 10.000 request/giây, nút thắt cổ chai ở đâu và sẽ tối ưu thế nào?
+
+
+---
+
+# Phụ lục A — Đặc tả rạp phim và giao diện
+
+> Nội dung này được hợp nhất từ đặc tả rạp phim. Các yêu cầu về rạp phim trong phần này được ưu tiên khi đối chiếu với lộ trình sự kiện ban đầu.
+
+---
+
+## 0. Prompt dùng với Agent (lưu trữ)
+
+### Prompt A — chạy MỘT LẦN để tích hợp phần mở rộng (làm trước mọi task khác)
+
+```text
+Đọc SPEC.md ở thư mục gốc repo. Phụ lục A được ưu tiên khi mâu thuẫn.
+Thực hiện task C00 trong phụ lục A (mục 10): hợp nhất đặc tả rạp phim vào SPEC.md, viết lại PROGRESS.md
+theo "Thứ tự task mới" (mục 9; giữ nguyên dấu [x] cho task đã làm xong), cập nhật .env.example, rồi commit.
+Chỉ làm C00 rồi dừng, báo cáo ngắn. KHÔNG viết code ứng dụng trong lần này.
+```
+
+### Prompt chạy từng task (dùng như cũ, không đổi)
+Prompt ở mục 0 của `SPEC.md` vẫn đúng: Agent đọc `SPEC.md` (đã hợp nhất đặc tả rạp phim) và làm task chưa tick đầu tiên trong `PROGRESS.md`. Với task giao diện (C05-C12), Agent bắt buộc chạy vòng "kiểm tra thị giác" ở mục 2.2 của file này.
+
+### Prompt C — chỉnh giao diện khi bạn chưa ưng (dùng bất cứ lúc nào sau C05)
+
+```text
+Đọc mục 8 (Thiết kế giao diện) của phụ lục A. Chạy app với dữ liệu seed, dùng Playwright chụp màn hình các trang
+Trang chủ, Danh sách phim, Chi tiết phim, Danh sách rạp, Chi tiết rạp, Chọn ghế, Checkout, Vé của tôi ở 3 kích thước
+375x812, 768x1024, 1440x900, lưu vào docs/screenshots/. Xem từng ảnh, đối chiếu với mục 8.
+Liệt kê tối đa 10 vấn đề thị giác nghiêm trọng nhất (tràn ngang, chữ khó đọc, khoảng cách lộn xộn, ảnh vỡ/nhảy layout,
+thiếu trạng thái loading/empty/error, nút quá nhỏ trên mobile, độ tương phản thấp, không nhất quán màu/bo góc/font).
+Sửa lần lượt, chụp lại, lặp tối đa 3 vòng cho đến khi hết vấn đề. Không đổi logic nghiệp vụ, không đổi API.
+Chạy `npm run check` và `npm run e2e` (nếu đã có), rồi commit riêng: `style(web): polish ui ...`. Báo cáo: trước/sau và còn tồn đọng gì.
+```
+
+---
+
+## 1. Mục tiêu và điểm nhấn thêm cho CV
+
+Biến BookTickets thành **web đặt vé xem phim**: nhiều thành phố, nhiều rạp, nhiều phòng chiếu (2D/3D/IMAX/4DX), nhiều suất chiếu mỗi ngày; trang chủ có phim nổi bật, xem nhiều, đang chiếu, sắp chiếu; trang giới thiệu rạp; **chỉ khách đã đặt vé và đã xem xong mới được review**.
+
+Phần lõi chống đặt trùng của `SPEC.md` giữ nguyên (Redis Lua hold + partial unique index + `FOR UPDATE` + idempotency). Điểm kỹ thuật mới để nói khi phỏng vấn:
+
+1. **Postgres exclusion constraint** (`btree_gist` + `tsrange`): CSDL tự chặn hai suất chiếu chồng giờ trong cùng một phòng, không phụ thuộc code.
+2. **Ghế vật lý dùng chung nhiều suất**: khoá chống trùng phải là `(showtimeId, seatId)`, không phải `seatId`.
+3. **Xếp hạng "xem nhiều"** bằng Redis (đếm view có chống đếm lặp, `SET NX EX`) kết hợp số vé bán thật từ Postgres, cache 60 giây.
+4. **Tìm kiếm tiếng Việt không dấu** (`unaccent` + `pg_trgm`): gõ "than chet" ra "Thần Chết".
+5. **Múi giờ**: lưu UTC, lọc ngày theo `Asia/Ho_Chi_Minh`; test ranh giới 23:30.
+6. **Review có điều kiện** (đã mua vé, suất đã kết thúc, mỗi người một review/phim), rating tổng hợp cập nhật nguyên tử.
+7. **Kiểm thử E2E bằng Playwright + axe** cho luồng đặt vé hoàn chỉnh và ảnh chụp màn hình cho README.
+
+---
+
+## 2. Quy tắc bổ sung cho Agent
+
+### 2.1 Chung
+- Vẫn JavaScript ESM (import có đuôi `.js`, frontend `.jsx`), Zod ở mọi ranh giới, JSDoc cho hàm public.
+- Thư viện **được thêm** (ngoài danh sách `SPEC.md` mục 3): web: `lucide-react`, `clsx`, `embla-carousel-react`, `qrcode.react`; dev: `@playwright/test`, `@axe-core/playwright`, `@testing-library/user-event`. Không thêm UI kit nặng (MUI, Ant, Chakra). Ngày giờ dùng `Intl.DateTimeFormat` với `timeZone: "Asia/Ho_Chi_Minh"`, không thêm thư viện ngày.
+- **Dữ liệu seed hoàn toàn hư cấu**: tên phim, đạo diễn, diễn viên, rạp đều bịa. Poster/backdrop cho dữ liệu seed sinh bằng script `scripts/generate-posters.js` (SVG gradient + tiêu đề + thể loại, lưu ở `apps/web/public/seed/`). Phim thật có thể nhập qua TMDB theo cấu hình và điều khoản của dịch vụ, kèm ghi nguồn.
+- Tiền là số nguyên VND, làm tròn bội số 1000. Thời gian lưu UTC, hiển thị `Asia/Ho_Chi_Minh`.
+- Thông báo, nhãn, nội dung seed, lỗi hiển thị cho người dùng cuối: **tiếng Việt có dấu**. Mã lỗi API vẫn là mã tiếng Anh như `SPEC.md`.
+
+### 2.2 Vòng kiểm tra thị giác (BẮT BUỘC cho task C05-C12)
+Sau khi test xanh, Agent phải:
+1. Chạy `npm run infra:up`, seed, `npm run dev:api` và `npm run dev:web`.
+2. Chạy `npm run shots` (Playwright chụp các trang liên quan ở 375x812, 768x1024, 1440x900 vào `docs/screenshots/<trang>-<viewport>.png`).
+3. **Xem từng ảnh** (đọc file ảnh) và đối chiếu mục 8. Nếu môi trường không xem được ảnh, dựa vào kiểm tra tự động ở bước 4 và ghi rõ trong NOTES là chưa kiểm tra bằng mắt.
+4. Kiểm tra tự động (đưa vào e2e/test): không tràn ngang (`document.documentElement.scrollWidth <= window.innerWidth`), không lỗi console, ảnh có `width/height` hoặc `aspect-ratio` (không nhảy layout), axe không có vi phạm `serious`/`critical`.
+5. Sửa lỗi thị giác rồi chụp lại, tối đa 3 vòng. Ghi trong NOTES: đã sửa gì, còn tồn đọng gì.
+6. Commit ảnh chụp chỉ khi nằm trong `docs/screenshots/` và nhỏ (< 400KB/ảnh, dùng viewport 1440 cho README).
+
+### 2.3 Ánh xạ khi áp dụng task cũ
+Khi làm các task `T05`-`T10`, `T14`, `T15`, `T17` của `SPEC.md`, áp dụng bảng ánh xạ ở mục 3 và các **bổ sung test** ở mục 10.9.
+
+---
+
+## 3. Ánh xạ từ SPEC.md sang miền nghiệp vụ rạp phim
+
+| `SPEC.md` (sự kiện chung) | Bản rạp phim |
+|---|---|
+| `Event` | `Showtime` (suất chiếu: một phim, một phòng, một giờ bắt đầu) |
+| `eventId` ở mọi nơi | `showtimeId` (Booking, Redis, Socket.IO, API, route web) |
+| `Seat` thuộc event | `Seat` thuộc **`Hall`** (ghế vật lý, dùng chung cho mọi suất của phòng đó) |
+| Partial unique `BookingSeat(seatId) WHERE isActive` | `BookingSeat(showtimeId, seatId) WHERE isActive` |
+| Redis `hold:{eventId}:{seatId}` | `hold:{showtimeId}:{seatId}` (Lua script giữ nguyên) |
+| Socket room `event:{eventId}`, `event:join` | room `showtime:{showtimeId}`, `showtime:join` / `showtime:leave`; payload `seats:update {showtimeId, seatIds, status}` |
+| `Seat.price` | Giá tính theo công thức mục 5.1 và **chụp lại** vào `BookingSeat.price` |
+| `GET /api/events*` | Thay bằng catalog API mục 7 |
+| `MAX_SEATS_PER_BOOKING=6` | `8` |
+| Trang web `/events`, `/events/:id` | `/movies`, `/movies/:slug`, `/showtimes/:id` |
+| T02, T04, T11, T12, T13 | Được thay bằng C01, C02, C05, C10, C11 (+ C06-C09 mới) |
+
+Nếu repo **đã có code** theo mô hình `Event/Seat` (task T02+ đã xong): C01 là **migration mới** (đổi tên/tách bảng, chuyển dữ liệu seed, giữ nguyên các migration cũ, cập nhật test cũ theo ánh xạ), tuyệt đối không sửa file migration đã commit.
+
+---
+
+## 4. Data model
+
+Mô hình dữ liệu rạp phim và các ràng buộc nằm tại mục 6.1 của tài liệu này.
+
+---
+
+## 5. Quy tắc nghiệp vụ
+
+### 5.1 Giá vé (hàm thuần `seatPrice(basePrice, seatType)`, có unit test)
+- `STANDARD`: `basePrice`.
+- `VIP`: `basePrice + 30000`.
+- `COUPLE`: `basePrice * 2` (một ghế đôi chiếm 2 cột, tính là 1 ghế khi giới hạn số lượng).
+- Kết quả làm tròn xuống bội số 1000. `Booking.totalAmount = Σ BookingSeat.price`.
+
+### 5.2 Trạng thái phim (tính khi đọc, không lưu cột)
+- **Đang chiếu (`now_showing`)**: `releaseDate <= hôm nay (Asia/Ho_Chi_Minh)` **và** có ít nhất 1 suất `SCHEDULED` với `startsAt >= bây giờ` trong 14 ngày tới.
+- **Sắp chiếu (`coming_soon`)**: `releaseDate > hôm nay`.
+- Phim không thuộc hai nhóm trên (đã hết suất) chỉ xem được trang chi tiết, không lên danh sách.
+- **Nổi bật**: `isFeatured = true`, sắp theo `featuredOrder`, tối đa 5 phim, chỉ lấy phim đang chiếu hoặc sắp chiếu.
+
+### 5.3 Đặt vé (bổ sung cho `SPEC.md` mục 6.5)
+- Suất phải `SCHEDULED`. Đóng bán vé trước giờ chiếu `BOOKING_CLOSE_MINUTES` (mặc định 15): sau đó trả `409 BOOKING_CLOSED`.
+- Mọi `seatIds` phải thuộc `showtime.hallId`, sai → `400 SEAT_NOT_IN_HALL`.
+- Cùng một ghế vật lý ở **hai suất khác nhau** phải đặt được độc lập (test bắt buộc).
+- Giá chụp vào `BookingSeat.price` lúc tạo booking, thay đổi `basePrice` sau đó không ảnh hưởng booking cũ.
+- `availableSeats` trong danh sách lịch chiếu = tổng ghế phòng trừ số `BookingSeat` active của suất (gần đúng, không tính hold Redis; ghi rõ trong NOTES).
+
+### 5.4 Review
+- Điều kiện: user có booking `CONFIRMED` cho **một suất của phim đó đã kết thúc** (`endsAt < now`). Server tự tìm booking đủ điều kiện (client **không** gửi `bookingId`), ưu tiên suất kết thúc gần nhất.
+- Không đủ điều kiện → `403 NOT_ELIGIBLE_TO_REVIEW`. Đã review phim này → `409 ALREADY_REVIEWED`.
+- Nội dung 10-2000 ký tự, `title` ≤ 100, rating 1-5; loại ký tự điều khiển; rate limit 5 review/giờ/user. React tự escape khi hiển thị (không dùng `dangerouslySetInnerHTML`).
+- Tạo/sửa/xoá review cập nhật `Movie.ratingSum/ratingCount` **trong cùng transaction** bằng `increment`/`decrement` (không đọc rồi ghi lại).
+- Hiển thị: tên rút gọn ("Nguyễn V."), nhãn **"Đã xem tại {tên rạp}"**, không lộ email.
+- Review `isHidden` không tính vào thống kê hiển thị công khai (admin ẩn; ở bản không có admin thì chỉ có cờ trong DB).
+
+### 5.5 Lượt xem và "xem nhiều"
+- Mỗi lần mở trang chi tiết phim, API tăng view **một lần/phiên 30 phút** cho mỗi người xem (`viewerKey = userId` hoặc `hash(ip)`).
+- Điểm xu hướng 7 ngày: `trendingScore = views7d + 5 * ticketsSold7d`. `ticketsSold7d` = số `BookingSeat` thuộc booking `CONFIRMED` tạo trong 7 ngày, nhóm theo phim, **một truy vấn**.
+- Kết quả cache Redis `TRENDING_CACHE_SECONDS` (60s). Phim không có dữ liệu xếp cuối theo `releaseDate` mới nhất.
+
+---
+
+## 6. Redis keys bổ sung
+
+| Key | Giá trị | TTL | Ý nghĩa |
+|---|---|---|---|
+| `hold:{showtimeId}:{seatId}` | `bookingId` | `HOLD_TTL_SECONDS` | Giữ chỗ (đổi tên từ `eventId`) |
+| `mv:views:{movieId}:{YYYYMMDD}` | số nguyên (INCR) | 9 ngày | Lượt xem theo ngày |
+| `mv:seen:{movieId}:{viewerKey}` | `1` (`SET NX EX`) | `VIEW_DEDUPE_SECONDS` (1800) | Chống đếm lặp |
+| `cache:movies:trending` | JSON | `TRENDING_CACHE_SECONDS` | Cache xếp hạng |
+| `cache:home:{citySlug}` | JSON | 60s | Cache dữ liệu trang chủ (nếu cần) |
+
+Biến môi trường thêm: `BOOKING_CLOSE_MINUTES=15`, `MAX_SEATS_PER_BOOKING=8`, `VIEW_DEDUPE_SECONDS=1800`, `TRENDING_CACHE_SECONDS=60`, `APP_TIMEZONE=Asia/Ho_Chi_Minh`.
+
+---
+
+## 7. API bổ sung / thay thế
+
+| Method | Path | Auth | Mô tả |
+|---|---|---|---|
+| GET | `/api/cities` | - | Danh sách thành phố |
+| GET | `/api/cinemas?city=<slug>` | - | Danh sách rạp (kèm số phòng, định dạng có) |
+| GET | `/api/cinemas/:slug` | - | Chi tiết rạp: thông tin, phòng (tên, format, số ghế), **suất chiếu hôm nay nhóm theo phim** (`?date=`) |
+| GET | `/api/movies` | - | `?status=now_showing\|coming_soon&genre=&q=&sort=popular\|rating\|newest&city=&cursor=&limit=` (cursor pagination) |
+| GET | `/api/movies/featured` | - | Phim nổi bật (carousel trang chủ) |
+| GET | `/api/movies/trending` | - | Top xem nhiều 7 ngày, `?limit=10` |
+| GET | `/api/movies/:slug` | opt | Chi tiết phim + `ratingAvg`, `ratingCount`; **tăng view** (mục 5.5) |
+| GET | `/api/movies/:slug/showtimes` | - | `?date=YYYY-MM-DD&city=<slug>` → nhóm theo rạp → theo (format, audio) → danh sách giờ |
+| GET | `/api/movies/:slug/reviews` | - | `?sort=newest\|highest&cursor=` + `summary {avg,count,distribution{1..5}}` |
+| POST | `/api/movies/:slug/reviews` | Bearer | `{rating,title?,content}` (mục 5.4) |
+| PATCH / DELETE | `/api/movies/:slug/reviews/me` | Bearer | Sửa / xoá review của mình |
+| GET | `/api/movies/:slug/reviews/eligibility` | Bearer | `{eligible, reason?, alreadyReviewed}` để UI hiện nút |
+| GET | `/api/reviews/featured` | - | 6 review mới nhất rating ≥ 4 (trang chủ "Khách nói gì") |
+| GET | `/api/showtimes/:id` | - | Suất chiếu + phim + rạp + phòng + bảng giá theo loại ghế |
+| GET | `/api/showtimes/:id/seats` | - | `[{id,label,row,number,type,price,status}]` (logic MGET như T04) |
+| POST | `/api/bookings` | Bearer | `{showtimeId, seatIds[]}` |
+| GET | `/api/bookings` | Bearer | Thêm `?scope=upcoming\|past` và trường `reviewable` |
+
+Mã lỗi thêm: `BOOKING_CLOSED 409`, `SEAT_NOT_IN_HALL 400`, `NOT_ELIGIBLE_TO_REVIEW 403`, `ALREADY_REVIEWED 409`.
+
+Định dạng `/api/movies/:slug/showtimes`:
+```json
+[{
+  "cinema": { "id": "...", "name": "...", "slug": "...", "address": "..." },
+  "groups": [{
+    "format": "IMAX", "audio": "Phụ đề Việt",
+    "times": [{ "showtimeId": "...", "startsAt": "2026-12-18T12:30:00Z", "basePrice": 120000, "availableSeats": 87, "totalSeats": 150, "bookable": true }]
+  }]
+}]
+```
+`date` được hiểu theo `Asia/Ho_Chi_Minh`: khoảng `[date 00:00+07:00, date+1 00:00+07:00)`. Suất đã qua giờ đóng bán có `bookable:false`.
+
+---
+
+## 8. Thiết kế giao diện
+
+### 8.1 Định hướng
+Phong cách **"rạp tối"**: nền gần đen, poster là nhân vật chính, một màu nhấn vàng hổ phách cho hành động chính, đỏ chỉ cho cảnh báo/huy hiệu. Gọn, sang, không rối. Không dùng template mặc định, không gradient tím-xanh chung chung.
+
+### 8.2 Design tokens (khai báo một nơi trong `tailwind.config.js` + biến CSS)
+| Token | Giá trị gợi ý |
+|---|---|
+| `--bg` | `#0B0D12` |
+| `--surface` / `--surface-2` | `#131722` / `#1B2030` |
+| `--border` | `#262C3F` |
+| `--text` / `--muted` | `#F3F4F8` / `#9AA3B8` (đạt tương phản AA trên `--bg`) |
+| `--accent` (nút chính, ghế đang chọn) | `#F5B301`, chữ trên nút màu `#1A1300` |
+| `--danger` (huy hiệu hot, lỗi) | `#E5484D` |
+| `--success` | `#30A46C` |
+| Bo góc | thẻ 16px, nút/ô nhập 12px, chip 999px |
+| Khoảng cách | thang 4/8/12/16/24/32/48/64 |
+| Font | **Be Vietnam Pro** (Google Fonts, hỗ trợ tiếng Việt tốt) trọng số 400/500/700/800; `font-display: swap` |
+| Chuyển động | 150-250ms ease-out; tôn trọng `prefers-reduced-motion` |
+| Container | tối đa 1200px, lề 16px mobile, 24px desktop |
+| Tỉ lệ ảnh | poster 2:3, backdrop 16:9, ảnh rạp 16:9 (luôn đặt `aspect-ratio`) |
+
+Màu ghế: Trống (viền `--border`, nền `--surface-2`), Đang chọn (nền `--accent`), Đang giữ (xám, gạch chéo nhẹ), Đã bán (tối, dấu X), VIP (viền vàng), Đôi (rộng gấp đôi). **Không chỉ dùng màu** để phân biệt: kèm hình (X, gạch, viền) và `aria-label`.
+
+### 8.3 Thành phần dùng chung (`apps/web/src/components/ui`)
+`Button` (primary/secondary/ghost, trạng thái loading), `Badge` (độ tuổi P/K/T13/T16/T18, 2D/3D/IMAX/4DX), `Chip`, `Modal` (focus trap, đóng bằng Esc), `Tabs`, `Toast`, `Skeleton` (poster, hàng, thẻ), `EmptyState`, `ErrorState` (nút "Thử lại"), `RatingStars` (hiển thị + nhập, bàn phím được), `RatingBars` (phân bố 1-5 sao), `Spinner`, `Avatar` (chữ cái đầu).
+Thành phần nghiệp vụ: `Navbar`, `Footer`, `CitySelect`, `SearchBox` (debounce 300ms, gợi ý, điều hướng bàn phím), `HeroCarousel` (embla, tự chạy 6s, dừng khi hover/focus, có dấu chấm và nút), `MovieCard`, `MovieRow` (cuộn ngang snap + nút trái/phải), `RankedList` (số xếp hạng to kiểu Top 10), `ShowtimeButton`, `CinemaCard`, `ReviewCard`, `SeatMap`, `BookingSummaryBar` (dính đáy trên mobile), `Countdown`, `TicketCard` (có QR).
+
+### 8.4 Sơ đồ bố cục (rút gọn)
+
+```
+TRANG CHỦ                                   CHI TIẾT PHIM
+┌──────────────────────────────────┐        ┌──────────────────────────────────┐
+│ Logo  [TP.HCM v] [Tìm phim...] 👤│        │ (backdrop mờ + gradient tối)     │
+├──────────────────────────────────┤        │ ┌────┐ Tiêu đề  [T16] 2h18  ★4.6 │
+│  HERO CAROUSEL (phim nổi bật)    │        │ │post│ Thể loại · Khởi chiếu       │
+│  tiêu đề · [Đặt vé] [Trailer]    │        │ │ er │ [Đặt vé ngay] [Trailer]     │
+├──────────────────────────────────┤        │ └────┘ Đạo diễn · Diễn viên        │
+│ Đang chiếu            Xem tất cả→│        ├──────────────────────────────────┤
+│ [card][card][card][card] ──►     │        │ Nội dung phim                    │
+│ Top xem nhiều tuần này           │        ├──────────────────────────────────┤
+│ 1 [card] 2 [card] 3 [card] ...   │        │ LỊCH CHIẾU  [T6 18/12][T7][CN].. │
+│ Sắp chiếu  [card]... ──►         │        │ Rạp A (địa chỉ)                  │
+│ Rạp của chúng tôi [cinema cards] │        │   IMAX · Phụ đề  [10:30][13:00]  │
+│ Khách nói gì [review cards] ──►  │        │ Rạp B ...                        │
+│ Footer                           │        ├──────────────────────────────────┤
+└──────────────────────────────────┘        │ ĐÁNH GIÁ  4.6 ★ ▇▇▇▇ phân bố     │
+                                            │ [Viết đánh giá] (nếu đủ điều kiện)│
+CHỌN GHẾ                                    │ ReviewCard · "Đã xem tại Rạp A"   │
+┌──────────────────────────────────┐        └──────────────────────────────────┘
+│ Phim · Rạp · Phòng · 19:30 T6    │
+│        ▁▁▁▁ MÀN HÌNH ▁▁▁▁ (cong) │   Mobile: SeatMap cuộn/zoom ngang, thanh
+│ A [ ][ ][ ][ ]   [ ][ ][ ][ ]    │   tổng tiền dính đáy: "A5, A6 · 180.000đ [Giữ chỗ]"
+│ ...  chú thích: trống/chọn/giữ.. │
+└──────────────────────────────────┘
+```
+
+### 8.5 Yêu cầu chất lượng giao diện
+- **Responsive** 375 / 768 / 1280+: không tràn ngang, nút bấm ≥ 44px trên mobile, SeatMap dùng được trên màn hình nhỏ (cuộn ngang, không vỡ).
+- **Mọi màn hình có đủ 4 trạng thái**: loading (skeleton đúng hình dạng), empty (có lời nhắn và lối đi tiếp), error (có "Thử lại"), success.
+- **Ảnh**: `loading="lazy"` (trừ hero), `aspect-ratio` cố định, `alt` mô tả, ảnh lỗi có nền dự phòng.
+- **Truy cập**: HTML ngữ nghĩa (`header/nav/main/footer`), một `h1` mỗi trang, focus ring rõ, điều hướng bàn phím toàn bộ (carousel, modal, SeatMap dùng phím mũi tên + Space/Enter), `aria-live` cho đếm ngược và cập nhật ghế realtime.
+- **Hiệu năng**: code-split theo route (`React.lazy`), danh sách dài không render quá 60 thẻ một lần ("Tải thêm"), không có layout shift khi ảnh tải.
+- **Văn bản**: tiếng Việt có dấu, định dạng tiền `120.000 ₫`, giờ `19:30`, ngày `Thứ Sáu, 18/12`.
+- Mục tiêu đo (ghi số thật vào `docs/UI_QA.md`, không bịa): Lighthouse Accessibility ≥ 95, Performance ≥ 80 (mobile) cho Trang chủ và Chi tiết phim.
+
+### 8.6 Routes web
+`/` · `/movies` (`?status=now_showing|coming_soon&genre=&q=&sort=`) · `/movies/:slug` · `/cinemas` · `/cinemas/:slug` · `/showtimes/:id` (chọn ghế) · `/checkout/:bookingId` · `/tickets` (vé của tôi, tab Sắp tới / Đã xem) · `/tickets/:bookingId` · `/login` · `/register` · `*` (404). Thành phố đang chọn lưu `localStorage` (bọc try/catch) và mặc định `ho-chi-minh`.
+
+---
+
+## 9. Thứ tự task mới (chép vào PROGRESS.md ở C00; giữ `[x]` cho task đã xong)
+
+```markdown
+- [ ] T00 Bootstrap monorepo [MUST]
+- [ ] T01 Docker infra + API skeleton [MUST]
+- [ ] C01 Schema rạp phim + exclusion constraint + seed (thay T02) [MUST]
+- [ ] T03 Auth [MUST]
+- [ ] C02 Catalog API: phim, rạp, lịch chiếu, ghế theo suất (thay T04) [MUST]
+- [ ] T05 Seat hold service bằng Redis Lua [MUST]
+- [ ] T06 Tạo booking cho suất chiếu [MUST]
+- [ ] T07 Hết hạn giữ chỗ (BullMQ) [MUST]
+- [ ] T08 Thanh toán idempotent [MUST]
+- [ ] T09 Huỷ booking và vé của tôi [MUST]
+- [ ] T10 Realtime Socket.IO + Redis adapter [MUST]
+- [ ] C03 Review có điều kiện [MUST]
+- [ ] C04 Lượt xem, xu hướng, phim nổi bật [MUST]
+- [ ] T14 Load test chứng minh không bán trùng [MUST]
+- [ ] C05 Design system + app shell + Auth UI (thay T11) [MUST]
+- [ ] C06 Trang chủ [MUST]
+- [ ] C07 Danh sách phim: Đang chiếu / Sắp chiếu + tìm kiếm [MUST]
+- [ ] C08 Chi tiết phim + lịch chiếu + đánh giá [MUST]
+- [ ] C09 Giới thiệu rạp: danh sách + chi tiết [MUST]
+- [ ] C10 Chọn ghế + checkout (thay T12, T13) [MUST]
+- [ ] C11 Vé của tôi + viết đánh giá [MUST]
+- [ ] C12 E2E Playwright + axe + ảnh chụp màn hình [MUST]
+- [ ] T15 Dockerfile, compose full, CI [MUST]
+- [ ] T16 Hardening và tài liệu API [NICE]
+- [ ] C13 Admin tối giản [NICE]
+- [ ] T17 README, kiến trúc, tổng kết phỏng vấn [MUST]
+```
+
+**Nếu thiếu thời gian**, cắt theo thứ tự: bỏ C13, T16, phần "Quick booking bar" của C06, phần Lighthouse của C12, bản C09 làm đơn giản (danh sách + chi tiết tĩnh). Không cắt C01, C02, T05-T10, C03, C05-C08, C10, C11, T14.
+
+---
+
+## 10. Danh sách task
+
+### C00 — Tích hợp phần mở rộng [MUST]
+- **Việc cần làm:** hợp nhất đặc tả rạp phim vào `SPEC.md`; viết lại danh sách task trong `PROGRESS.md` theo mục 9 (task đã có dấu `[x]` giữ nguyên; thêm mục `## Backlog` giữ nội dung cũ); thêm biến môi trường mục 6 vào `.env.example`/`.env.test.example` (không sửa code); nếu repo đã có code theo `Event/Seat`, ghi vào `PROGRESS.md` mục `## Ghi chú` rằng C01 là migration (mục 3).
+- **Acceptance:** `git diff --stat` chỉ chạm `SPEC.md`, `PROGRESS.md`, các file `.env*.example`.
+- **Commit:** `docs: extend spec for cinema booking domain and reorder tasks`
+
+### C01 — Schema rạp phim + seed (thay T02) [MUST]
+- **Mục tiêu:** CSDL đúng mục 4, có ràng buộc chống chồng suất và chống bán trùng theo suất, có dữ liệu mẫu phong phú.
+- **Việc cần làm:** hoàn thiện schema và SQL thô mục 4; `scripts/generate-posters.js` sinh SVG poster/backdrop cho phim và ảnh rạp vào `apps/web/public/seed/`; `seed.js` **idempotent** (upsert theo `slug`/khoá tự nhiên): 2 thành phố (Hà Nội, TP.HCM), 4 rạp (mỗi thành phố 2), mỗi rạp 2-4 phòng (kết hợp 2D/3D/IMAX/4DX; sơ đồ 8-12 hàng x 10-16 cột, 2 hàng cuối là VIP, hàng cuối có ghế đôi), **12 phim hư cấu** (6 đang chiếu, 4 sắp chiếu, 2 đã hết suất; 3 phim `isFeatured`), thể loại và độ tuổi đa dạng; **suất chiếu** sinh theo ngày hiện tại: từ 3 ngày trước đến 7 ngày sau, mỗi phòng 4-6 suất/ngày không chồng giờ (giờ từ 09:00 đến 23:00, nghỉ 20 phút giữa suất); 5 user mẫu (1 `ADMIN`); các booking `CONFIRMED` quá khứ + ~30 review tiếng Việt đa dạng điểm (để trang review không trống và "Đã xem tại" hoạt động); lệnh `seed --refresh-showtimes` sinh lại suất theo ngày hôm nay. Hàm thuần `seatPrice()` (mục 5.1).
+- **Acceptance:** `npm run db:migrate && npm run db:seed` chạy được 2 lần liên tiếp không lỗi/nhân đôi; `npm run db:seed -- --refresh-showtimes` hoạt động.
+- **Test bắt buộc:** hai suất chồng giờ cùng phòng → lỗi exclusion; hai suất liền kề (kết thúc đúng lúc suất sau bắt đầu) và cùng giờ khác phòng → được phép; suất `CANCELLED` không chặn suất mới cùng giờ; hai `BookingSeat` active cùng `(showtimeId, seatId)` → lỗi unique; **cùng `seatId` ở hai `showtimeId` khác nhau → được phép**; `rating = 0` và `6` bị `CHECK` chặn; `seatPrice()` đúng cho 3 loại ghế và làm tròn; seed idempotent; mọi phòng có số ghế = `rowCount x colCount` (trừ ghế đôi nếu chiếm 2 cột, ghi rõ quy ước).
+- **Commit:** `feat(db): add cinema domain schema, overlap exclusion constraint and rich seed data`
+
+### C02 — Catalog API (thay T04) [MUST]
+- **Việc cần làm:** các endpoint đọc ở mục 7: cities, cinemas (list/detail), movies (list/featured/detail), `movies/:slug/showtimes`, `showtimes/:id`, `showtimes/:id/seats`. Trạng thái ghế: SOLD từ DB, HELD bằng **một** `MGET` các key `hold:{showtimeId}:*`. Lọc `status` theo mục 5.2; tìm kiếm `q` không dấu bằng `immutable_unaccent(lower(title)) ILIKE` + `pg_trgm`; sắp xếp `popular|rating|newest`; cursor pagination ổn định. Cache-aside Redis 60 giây cho danh sách phim (key gồm tham số), huỷ cache khi seed refresh.
+- **Test bắt buộc:** phim `now_showing` đúng điều kiện (có suất tương lai, đã phát hành) và `coming_soon` đúng; phim hết suất không nằm trong hai danh sách nhưng `GET /movies/:slug` vẫn 200; lọc theo `genre` và `city` đúng; tìm `than chet` ra phim "Thần Chết..."; tìm `q` rỗng/ký tự đặc biệt không gây lỗi SQL; `showtimes?date=` **ranh giới múi giờ** (suất 23:30 giờ VN thuộc đúng ngày VN, suất 00:10 thuộc ngày hôm sau) ; nhóm đúng theo rạp → (format, audio) → giờ, sắp xếp tăng dần; suất đã qua giờ đóng bán có `bookable:false`; `availableSeats` đúng và **số truy vấn DB không phụ thuộc số suất/rạp (không N+1)**; ghế có key hold → `HELD`, đã mua → `SOLD`; giá ghế trong `/seats` khớp `seatPrice()`; slug/suất không tồn tại → 404 đúng định dạng; phân trang không trùng/sót.
+- **Commit:** `feat(api): add movie, cinema and showtime catalog endpoints with accent-insensitive search`
+
+### Bổ sung bắt buộc khi làm T05-T10 (xem 10.9)
+
+### C03 — Review có điều kiện [MUST]
+- **Việc cần làm:** các endpoint review mục 7, quy tắc mục 5.4; `eligibility`; cập nhật `ratingSum/ratingCount` trong transaction; `reviews/featured`; `summary.distribution`; rate limit 5/giờ/user; rút gọn tên hiển thị; thêm trường `watchedAt: { cinemaName }` từ suất đủ điều kiện.
+- **Test bắt buộc:** user chưa đặt vé → 403; có booking `PENDING`/`CANCELLED`/`EXPIRED` → 403; booking `CONFIRMED` nhưng suất **chưa kết thúc** → 403; đủ điều kiện → 201 và `ratingCount/ratingSum` tăng đúng; review lần 2 cùng phim → 409; **20 request tạo review song song của cùng user → đúng 1 thành công, thống kê không lệch**; sửa review đổi `ratingSum` đúng chênh lệch; xoá review trừ đúng; `rating` ngoài 1-5, nội dung ngắn/dài quá → 400; sort `highest/newest` và phân trang đúng; review `isHidden` không xuất hiện và không tính vào `summary`; response không chứa email/`passwordHash`; quá giới hạn → 429.
+- **Commit:** `feat(api): add gated movie reviews with atomic rating aggregation`
+
+### C04 — Lượt xem, xu hướng, phim nổi bật [MUST]
+- **Việc cần làm:** đếm view theo mục 5.5 (pipeline `SET NX EX` + `INCR` + `EXPIRE` ngày); `GET /movies/trending` theo công thức, cache `TRENDING_CACHE_SECONDS`; `GET /movies/featured` theo mục 5.2; job BullMQ lặp mỗi 10 phút đồng bộ `mv:views:*` hôm nay vào `MovieDailyStat` (upsert, idempotent); Redis lỗi → bỏ qua đếm view, không làm hỏng trang chi tiết (fail-open).
+- **Test bắt buộc:** cùng user mở chi tiết 5 lần trong phiên → view tăng đúng 1; hai user khác nhau → 2; sau khi hết `VIEW_DEDUPE_SECONDS` (đặt = 1-2 giây trong test) đếm lại; `trendingScore` đúng với dữ liệu dựng sẵn (phim ít view nhiều vé có thể vượt phim nhiều view ít vé); trending cache: lần 2 không truy vấn DB (đếm query), hết TTL thì tính lại; featured chỉ gồm phim đang/sắp chiếu, tối đa 5, đúng thứ tự `featuredOrder`; job sync chạy 2 lần liên tiếp không nhân đôi số liệu; **Redis down → `GET /movies/:slug` vẫn 200**.
+- **Commit:** `feat(api): add deduplicated view counting, trending ranking and featured movies`
+
+### T14 — Load test (chạy sau C04) [MUST]
+Áp dụng mục 10.9 (kịch bản thêm: cùng ghế ở hai suất khác nhau, 500 request mỗi suất).
+
+### C05 — Design system + app shell + Auth UI (thay T11) [MUST]
+- **Việc cần làm:** Vite React + Tailwind; token mục 8.2; font Be Vietnam Pro; thành phần `ui/*` mục 8.3; `Navbar` (logo, `CitySelect`, `SearchBox`, menu người dùng), `Footer`, layout, 404; API client (token trong memory, tự refresh khi 401, retry một lần, `credentials: "include"`); trang Login/Register; route bảo vệ; TanStack Query với mặc định hợp lý (`staleTime`, retry 1); trang `/__ui` (chỉ dev) hiển thị tất cả thành phần để kiểm tra bằng mắt.
+- **Test bắt buộc (Vitest + Testing Library):** `RatingStars` chọn bằng chuột và bàn phím; `Modal` đóng bằng Esc và trả focus; `CitySelect` lưu/đọc `localStorage` an toàn khi storage ném lỗi; route bảo vệ chuyển hướng; client refresh khi 401 và chỉ retry một lần; `SearchBox` debounce (fake timers).
+- **Kiểm tra thị giác:** mục 2.2 cho `/__ui`, Login, Register ở 3 viewport.
+- **Commit:** `feat(web): add cinema design system, app shell and auth pages`
+
+### C06 — Trang chủ [MUST]
+- **Việc cần làm:** `HeroCarousel` (từ `/movies/featured`), hàng **Đang chiếu**, **Top xem nhiều tuần này** (`RankedList` từ `/movies/trending`), hàng **Sắp chiếu**, mục **Rạp của chúng tôi** (4 `CinemaCard`), mục **Khách nói gì** (`/reviews/featured`); mọi hàng có skeleton/empty/error riêng (một khối lỗi không làm hỏng cả trang); lọc theo thành phố đang chọn; (NICE) "Đặt vé nhanh": chọn phim → rạp → ngày → suất → chuyển tới `/showtimes/:id`.
+- **Test bắt buộc:** từng khối render đúng dữ liệu mẫu và hiển thị skeleton khi đang tải; một API lỗi chỉ làm khối đó hiển thị `ErrorState` có nút "Thử lại"; `RankedList` đánh số 1..N đúng thứ tự; carousel dừng khi hover và điều khiển được bằng bàn phím.
+- **Kiểm tra thị giác:** mục 2.2 cho Trang chủ.
+- **Commit:** `feat(web): add home page with featured carousel, trending, now showing and coming soon`
+
+### C07 — Danh sách phim + tìm kiếm [MUST]
+- **Việc cần làm:** `/movies` với tab **Đang chiếu / Sắp chiếu** (đồng bộ vào URL `?status=`), lọc thể loại, sắp xếp (phổ biến, đánh giá cao, mới nhất), ô tìm không dấu, lưới thẻ phim responsive, "Tải thêm" (cursor), khôi phục vị trí khi quay lại; trang kết quả rỗng có gợi ý.
+- **Test bắt buộc:** đổi tab/lọc cập nhật URL và gọi đúng tham số API; tải thêm nối đúng dữ liệu, không trùng thẻ; trạng thái rỗng; dùng nút Back trình duyệt khôi phục bộ lọc.
+- **Kiểm tra thị giác:** mục 2.2.
+- **Commit:** `feat(web): add movie listing with tabs, filters, sorting and search`
+
+### C08 — Chi tiết phim + lịch chiếu + đánh giá [MUST]
+- **Việc cần làm:** `/movies/:slug`: hero backdrop, thông tin, modal trailer (chỉ nhúng URL YouTube hợp lệ, `loading="lazy"`), **bộ chọn ngày** (7 ngày, cuộn ngang) + chọn thành phố, danh sách rạp → (format, audio) → các nút giờ (`ShowtimeButton` hiển thị giá và độ đầy: còn nhiều / sắp hết / hết; suất không còn bán bị vô hiệu hoá), bấm vào chuyển `/showtimes/:id`; khối đánh giá: điểm trung bình, `RatingBars`, danh sách `ReviewCard` (sort, tải thêm), nhãn "Đã xem tại {rạp}", nút "Viết đánh giá" chỉ hiện khi `eligibility.eligible` (mở modal, gửi bằng C03; xử lý 409/403/429).
+- **Test bắt buộc:** đổi ngày gọi lại API đúng `date`; giờ đã qua bị vô hiệu hoá; hiển thị đúng nhãn độ đầy; phim không có suất ngày đó → `EmptyState` gợi ý ngày kế tiếp có suất; nút viết đánh giá ẩn/hiện đúng theo `eligibility`; gửi review thành công cập nhật danh sách và điểm trung bình ngay (cập nhật cache Query); trailer URL không phải YouTube không được render.
+- **Kiểm tra thị giác:** mục 2.2.
+- **Commit:** `feat(web): add movie detail with showtime picker, reviews and trailer modal`
+
+### C09 — Giới thiệu rạp [MUST]
+- **Việc cần làm:** `/cinemas` (lọc theo thành phố, thẻ rạp: ảnh, địa chỉ, tiện ích, định dạng phòng có); `/cinemas/:slug`: ảnh bìa, mô tả, tiện ích (icon), giờ mở cửa, địa chỉ + liên kết mở Google Maps từ toạ độ (không nhúng bản đồ bên thứ ba), bảng **phòng chiếu** (tên, format, số ghế), **lịch chiếu hôm nay theo phim** với bộ chọn ngày.
+- **Test bắt buộc:** lọc thành phố đúng; chi tiết rạp hiển thị đủ phòng và giờ chiếu nhóm theo phim; ngày không có suất → `EmptyState`; liên kết Maps đúng toạ độ.
+- **Kiểm tra thị giác:** mục 2.2.
+- **Commit:** `feat(web): add cinema listing and cinema detail pages`
+
+### C10 — Chọn ghế + checkout (thay T12, T13) [MUST]
+- **Việc cần làm:** `/showtimes/:id`: tiêu đề (phim, rạp, phòng, giờ), `SeatMap` (màn hình cong, hàng/cột có nhãn, 5 trạng thái mục 8.2, chú thích, chọn tối đa 8, ghế đôi, điều hướng phím mũi tên, `aria-pressed`), cập nhật realtime qua Socket.IO (merge vào cache Query), `BookingSummaryBar` (liệt kê ghế, tổng tiền, nút "Giữ chỗ"), xử lý 409 (làm mới sơ đồ và báo ghế nào vừa bị giữ), 409 `BOOKING_CLOSED`. `/checkout/:bookingId`: đếm ngược theo `expiresAt` (`aria-live` thông báo khi còn 60 giây), `Idempotency-Key` tạo **một lần cho mỗi lần thử** (`useRef`, gửi lại cùng key khi lỗi mạng), nút Huỷ, xử lý 402/410, trang thành công hiển thị `TicketCard` có QR (`qrcode.react`, nội dung là `bookingId`).
+- **Test bắt buộc:** `SeatMap` render đúng 5 trạng thái, không cho chọn ghế HELD/SOLD, chặn chọn quá 8, chọn bằng bàn phím; nhận `seats:update` đổi trạng thái; `useCountdown` đếm đúng và dừng ở 0 (fake timers); retry sau lỗi mạng dùng lại cùng Idempotency-Key; hết hạn thì khoá nút thanh toán; tổng tiền hiển thị khớp công thức giá.
+- **Kiểm tra thị giác:** mục 2.2 cho Chọn ghế (cả trạng thái đã chọn), Checkout, Thành công.
+- **Commit:** `feat(web): add seat selection with realtime updates, checkout countdown and ticket`
+
+### C11 — Vé của tôi + viết đánh giá [MUST]
+- **Việc cần làm:** `/tickets` với tab **Sắp tới / Đã xem** (`scope`), thẻ vé (poster, phim, rạp, phòng, giờ, ghế, trạng thái); `/tickets/:bookingId` chi tiết + QR; tab "Đã xem" hiển thị nút **"Đánh giá"** cho vé `reviewable` (mở cùng modal ở C08) hoặc "Đã đánh giá".
+- **Test bắt buộc:** tab lọc đúng; vé chưa kết thúc không có nút đánh giá; sau khi đánh giá nút đổi thành "Đã đánh giá"; trạng thái rỗng có liên kết về `/movies`.
+- **Kiểm tra thị giác:** mục 2.2.
+- **Commit:** `feat(web): add my tickets page with upcoming and watched tabs and review action`
+
+### C12 — E2E Playwright + axe + ảnh chụp [MUST]
+- **Việc cần làm:** cấu hình Playwright (`webServer` khởi động API + web, dùng DB seed riêng); script `npm run e2e` và `npm run shots`; **luồng vàng**: Trang chủ → chọn phim → chọn ngày/giờ → chọn 2 ghế → giữ chỗ → thanh toán → thấy vé; luồng review: user có vé quá khứ viết đánh giá và thấy ngay trong chi tiết phim; luồng tranh chấp: **hai trình duyệt** cùng chọn một ghế, đúng một người giữ được, người kia thấy thông báo và sơ đồ cập nhật; kiểm tra tự động cho mỗi trang chính ở 375/768/1440: không tràn ngang, không lỗi console, axe không có `serious/critical`; `shots` lưu ảnh vào `docs/screenshots/`; (NICE) đo Lighthouse Trang chủ + Chi tiết phim, ghi số thật vào `docs/UI_QA.md`.
+- **Acceptance:** `npm run e2e` xanh 3 lần liên tiếp (không flaky); `docs/screenshots/` có đủ ảnh trang chính.
+- **Commit:** `test(e2e): add playwright golden path, review flow, seat contention and accessibility checks`
+
+### C13 — Admin tối giản [NICE]
+- **Việc cần làm:** role `ADMIN`, middleware `requireRole`, API tạo/sửa phim, tạo suất chiếu (bắt lỗi exclusion → `409 SHOWTIME_OVERLAP`, thông báo thân thiện), huỷ suất (suất đã có booking `CONFIRMED` thì chặn hoặc yêu cầu xác nhận), ẩn review; giao diện `/admin` đơn giản (bảng + form).
+- **Test bắt buộc:** user thường gọi API admin → 403; tạo suất chồng giờ → 409; huỷ suất có vé → bị chặn đúng quy ước đã chọn (ghi NOTES); ẩn review làm số liệu công khai cập nhật đúng.
+- **Commit:** `feat(admin): add minimal admin api and ui for movies, showtimes and review moderation`
+
+### 10.9 Bổ sung khi làm task cũ
+
+| Task | Bổ sung bắt buộc |
+|---|---|
+| **T05** | Đổi tên key `hold:{showtimeId}:{seatId}`; test Lua giữ nguyên. |
+| **T06** | Test thêm: suất `CANCELLED` → 409; sau giờ đóng bán → `409 BOOKING_CLOSED`; ghế thuộc phòng khác → `400 SEAT_NOT_IN_HALL`; **cùng ghế vật lý ở hai suất khác nhau: cả hai đặt thành công đồng thời**; `totalAmount = Σ BookingSeat.price` và đổi `basePrice` sau đó không đổi booking cũ; 50 user giành cùng 1 ghế của 1 suất → đúng 1 thành công (như cũ). |
+| **T07/T08/T09** | Giữ nguyên logic; đổi `eventId` thành `showtimeId`; T09 thêm `?scope=upcoming\|past` (theo `endsAt` của suất) và trường `reviewable`. |
+| **T10** | Room `showtime:{showtimeId}`; event `showtime:join/leave`; test client ở suất khác không nhận. |
+| **T14** | Thêm **kịch bản C**: hai suất khác nhau của cùng phòng, 500 request mỗi suất vào cùng nhãn ghế `A1` → mỗi suất đúng 1 thành công (tổng 2), bất biến SQL `GROUP BY showtimeId, seatId HAVING count(*) > 1` rỗng. |
+| **T15** | Compose `postgres` dùng image có đủ extension; `api` chạy migration + seed lần đầu có điều kiện (`SEED_ON_START=true` chỉ cho demo); `web` phục vụ `/seed/*` (poster SVG). |
+| **T17** | README thêm: ảnh chụp từ `docs/screenshots/` (bản 1440), sơ đồ ERD (Mermaid) cho miền rạp phim, mô tả 4 lớp bảo vệ chống trùng (Redis hold, partial unique theo suất, `FOR UPDATE`, idempotency) + exclusion constraint chống chồng suất; mục "Dữ liệu hư cấu và cách thay ảnh". |
+
+---
+
+## 11. Definition of Done bổ sung
+- [ ] `npm run db:seed` rồi mở web: Trang chủ có hero, Đang chiếu, Top xem nhiều, Sắp chiếu, Rạp, Khách nói gì đều có dữ liệu.
+- [ ] Đặt vé trọn luồng từ Trang chủ đến Vé của tôi bằng chuột trên cả desktop và mobile.
+- [ ] `npm run e2e` xanh; ảnh chụp 8 trang chính có trong `docs/screenshots/`.
+- [ ] Không có ảnh/thương hiệu thật trong repo; mọi dữ liệu seed hư cấu.
+- [ ] `docs/NOTES.md` trả lời đủ mục 12 ngoài các câu của `SPEC.md` mục 10.
+
+---
+
+## 12. Câu hỏi phỏng vấn bổ sung (Agent điền vào `docs/NOTES.md` ở T17)
+1. Vì sao khoá chống trùng là `(showtimeId, seatId)` chứ không phải `seatId`? Chuyện gì xảy ra nếu quên `showtimeId`?
+2. Exclusion constraint với `tsrange` hoạt động thế nào? Vì sao đáng tin hơn kiểm tra trong code? `btree_gist` để làm gì?
+3. Vì sao chụp giá vào `BookingSeat.price` thay vì tính lại từ `basePrice`? Vì sao tiền dùng số nguyên?
+4. `ratingSum/ratingCount` với `increment` khác gì "đọc AVG rồi ghi"? Có thể lệch khi nào và sửa bằng cách nào?
+5. Cách chống đếm lặp lượt xem bằng `SET NX EX`? Nếu Redis mất dữ liệu thì mất gì, job đồng bộ giúp gì?
+6. Công thức `views + 5 * ticketsSold` có nhược điểm gì? Cách cải thiện (suy giảm theo thời gian, chuẩn hoá)?
+7. Lọc suất theo ngày VN trong khi lưu UTC: sai ở đâu nếu so sánh bằng `date(startsAt)`?
+8. Tìm kiếm không dấu: `unaccent` + `pg_trgm` hoạt động ra sao, vì sao cần hàm `IMMUTABLE` bọc để đánh index?
+9. Ai được review và được kiểm tra ở đâu (client hay server)? Làm sao ngăn spam và XSS trong review?
+10. Với 50 rạp và 5.000 suất/ngày, bảng `BookingSeat` và truy vấn "số ghế còn" cần tối ưu gì (index, partition, materialized view, cache)?
+11. Vì sao dùng `aria-live` và điều hướng bàn phím cho sơ đồ ghế? Đã kiểm tra bằng công cụ nào?

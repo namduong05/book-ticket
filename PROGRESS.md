@@ -27,7 +27,7 @@
 - [x] C13 Admin tối giản [NICE]
 - [x] T17 README, kiến trúc, tổng kết phỏng vấn [MUST]
 ## Ghi chú
-- Repo đã có code theo mô hình `Event/Seat` nên `C01` là migration mới (đổi tên/tách bảng, chuyển dữ liệu seed, giữ nguyên các migration cũ, cập nhật test cũ theo ánh xạ ở `SPEC_CINEMA.md` mục 3).
+- Repo đã có code theo mô hình `Event/Seat` nên `C01` là migration mới (đổi tên/tách bảng, chuyển dữ liệu seed, giữ nguyên các migration cũ, cập nhật test cũ theo ánh xạ ở `SPEC.md`, phụ lục A mục 3).
 ## Blocked
 (trống)
 ## Backlog
