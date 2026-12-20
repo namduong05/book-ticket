@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { ClearSearchButton } from '../components/ClearSearchButton.jsx';
 import { MovieCard } from '../components/MovieCard.jsx';
 import { Button, Chip, EmptyState, ErrorState, Skeleton, Tabs } from '../components/ui/index.js';
 import { apiFetch } from '../lib/api.js';
@@ -26,6 +27,29 @@ export function MoviesPage() {
     setQInput(q);
   }, [q]);
 
+  useEffect(() => {
+    const term = qInput.trim();
+    if (term === q) return undefined;
+
+    const timer = setTimeout(() => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (term) next.set('q', term);
+          else next.delete('q');
+          return next;
+        },
+        { replace: true }
+      );
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [qInput, q, setSearchParams]);
+
+  function clearSearch() {
+    setQInput('');
+    if (q) updateParam('q', '');
+  }
+
   function updateParam(key, value) {
     const next = new URLSearchParams(searchParams);
     if (value) {
@@ -45,13 +69,13 @@ export function MoviesPage() {
 
   const query = useInfiniteQuery({
     queryKey: ['movies', 'list', { status, genre, sort, q, city }],
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ status, sort, limit: '12' });
       if (status === 'now_showing' && city) params.set('city', city);
       if (genre) params.set('genre', genre);
       if (q) params.set('q', q);
       if (pageParam) params.set('cursor', pageParam);
-      return apiFetch(`/api/movies?${params.toString()}`);
+      return apiFetch(`/api/movies?${params.toString()}`, { signal });
     },
     initialPageParam: null,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -97,8 +121,17 @@ export function MoviesPage() {
             onChange={(e) => setQInput(e.target.value)}
             placeholder="Tìm phim (có thể gõ không dấu)..."
             aria-label="Tìm kiếm phim"
-            className="w-full bg-transparent text-sm text-[#F3F4F8] placeholder-[#9AA3B8] focus:outline-none"
+            className="min-w-0 w-full bg-transparent [&::-webkit-search-cancel-button]:appearance-none text-sm text-[#F3F4F8] placeholder-[#9AA3B8] focus:outline-none"
           />
+          {(qInput || q) && (
+            <ClearSearchButton
+              searching={
+                Boolean(qInput.trim()) &&
+                (qInput.trim() !== q || (query.isFetching && !query.isFetchingNextPage))
+              }
+              onClear={clearSearch}
+            />
+          )}
         </form>
 
         <label className="flex items-center gap-2 text-sm text-[#9AA3B8]">
@@ -121,7 +154,11 @@ export function MoviesPage() {
           Tất cả
         </Chip>
         {GENRES.map((g) => (
-          <Chip key={g} active={genre === g} onClick={() => updateParam('genre', genre === g ? '' : g)}>
+          <Chip
+            key={g}
+            active={genre === g}
+            onClick={() => updateParam('genre', genre === g ? '' : g)}
+          >
             {g}
           </Chip>
         ))}

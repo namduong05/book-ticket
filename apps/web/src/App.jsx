@@ -36,6 +36,14 @@ export function App() {
         <AuthProvider>
           <BrowserRouter>
             <Routes>
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute role="ADMIN">
+                    <AdminPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route element={<Layout />}>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/movies" element={<MoviesPage />} />
@@ -69,14 +77,6 @@ export function App() {
                 />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
-                <Route
-                  path="/admin"
-                  element={
-                    <ProtectedRoute>
-                      <AdminPage />
-                    </ProtectedRoute>
-                  }
-                />
                 {import.meta.env.DEV && <Route path="/__ui" element={<UiShowcasePage />} />}
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

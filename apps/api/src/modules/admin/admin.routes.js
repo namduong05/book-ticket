@@ -3,12 +3,24 @@ import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
-import { fetchTmdbMovie } from './tmdb.js';
+import { fetchTmdbMovie, searchTmdbMovies } from './tmdb.js';
+import { getSalesHistory } from './sales-history.js';
 
 const ageRatingSchema = z.enum(['P', 'K', 'T13', 'T16', 'T18']);
+const tmdbIdSchema = z.number().int().positive().max(2147483647);
 const importMovieSchema = z.object({
-  tmdbId: z.number().int().positive().max(2147483647),
+  tmdbId: tmdbIdSchema,
   ageRating: ageRatingSchema,
+  title: z.string().trim().min(1).max(300).optional(),
+  posterUrl: z
+    .string()
+    .trim()
+    .url()
+    .refine((url) => /^https?:\/\//i.test(url))
+    .optional(),
+  durationMin: z.number().int().positive().max(1440).optional(),
+  synopsis: z.string().trim().min(1).max(12000).optional(),
+  releaseDate: z.string().date().optional(),
 });
 
 const createMovieSchema = z.object({
@@ -26,13 +38,30 @@ const createMovieSchema = z.object({
   backdropUrl: z.string().min(1),
 });
 
-const createShowtimeSchema = z.object({
+const showtimeWindowSchema = z.object({
   movieId: z.string().uuid(),
-  hallId: z.string().uuid(),
   startsAt: z.string().datetime(),
+});
+
+const createShowtimeSchema = showtimeWindowSchema.extend({
+  hallId: z.string().uuid(),
   audio: z.string().min(1).default('Phụ đề Việt'),
   basePrice: z.number().int().positive(),
 });
+
+async function getShowtimeWindow(prisma, { movieId, startsAt }) {
+  const movie = await prisma.movie.findUnique({
+    where: { id: movieId },
+    select: { durationMin: true },
+  });
+  if (!movie) throw new AppError('NOT_FOUND', 404, 'Movie not found');
+
+  const start = new Date(startsAt);
+  return {
+    startsAt: start,
+    endsAt: new Date(start.getTime() + (movie.durationMin + 15) * 60_000),
+  };
+}
 
 const idParamsSchema = z.object({ id: z.string().uuid() });
 
@@ -49,23 +78,131 @@ export function createAdminRouter({ prisma }) {
   const router = Router();
   router.use(requireAuth, requireRole('ADMIN'));
 
-  router.post('/movies/import-tmdb', validate({ body: importMovieSchema }), async (req, res, next) => {
-    try {
-      const { tmdbId, ageRating } = req.body;
-      const data = { ...(await fetchTmdbMovie(tmdbId)), ageRating };
-      const movie = await prisma.movie.upsert({
-        where: { tmdbId },
-        create: { ...data, tmdbId, slug: `tmdb-${tmdbId}` },
-        update: data,
-      });
-      res.json({ movie });
-    } catch (err) {
-      if (err?.code === 'P2002') {
-        return next(new AppError('CONFLICT', 409, 'Mã phim bị trùng. Vui lòng kiểm tra danh mục phim.'));
+  router.get(
+    '/sales-history',
+    validate({ query: z.object({ period: z.enum(['day', 'month', 'year']).default('day') }) }),
+    async (req, res, next) => {
+      try {
+        const points = await getSalesHistory(prisma, req.validatedQuery.period);
+        res.json({ points });
+      } catch (err) {
+        next(err);
       }
-      return next(err);
+    }
+  );
+
+  router.get('/dashboard', async (_req, res, next) => {
+    try {
+      const upcoming = { status: 'SCHEDULED', startsAt: { gte: new Date() } };
+      const [payments, ticketsSold, upcomingCount, movies, halls, showtimes] = await Promise.all([
+        prisma.payment.aggregate({ where: { status: 'SUCCEEDED' }, _sum: { amount: true } }),
+        prisma.bookingSeat.count({ where: { isActive: true, booking: { status: 'CONFIRMED' } } }),
+        prisma.showtime.count({ where: upcoming }),
+        prisma.movie.findMany({
+          orderBy: [{ title: 'asc' }, { id: 'asc' }],
+          select: { id: true, slug: true, title: true, tmdbId: true, ageRating: true },
+        }),
+        prisma.hall.findMany({
+          orderBy: [{ cinema: { name: 'asc' } }, { name: 'asc' }],
+          select: { id: true, name: true, cinema: { select: { name: true } } },
+        }),
+        prisma.showtime.findMany({
+          where: upcoming,
+          orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+          take: 25,
+          select: {
+            id: true,
+            startsAt: true,
+            basePrice: true,
+            movie: { select: { title: true } },
+            hall: { select: { name: true, cinema: { select: { name: true } } } },
+          },
+        }),
+      ]);
+      res.json({
+        stats: {
+          revenue: payments._sum.amount ?? 0,
+          ticketsSold,
+          upcomingCount,
+          movieCount: movies.length,
+        },
+        movies,
+        halls,
+        showtimes,
+      });
+    } catch (err) {
+      next(err);
     }
   });
+
+  router.get(
+    '/tmdb/movies',
+    validate({ query: z.object({ q: z.string().trim().min(2).max(120) }) }),
+    async (req, res, next) => {
+      try {
+        res.json({ movies: await searchTmdbMovies(req.validatedQuery.q) });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/tmdb/movies/:id',
+    validate({ params: z.object({ id: z.coerce.number().pipe(tmdbIdSchema) }) }),
+    async (req, res, next) => {
+      try {
+        const tmdbId = Number(req.params.id);
+        res.json({ movie: { ...(await fetchTmdbMovie(tmdbId)), tmdbId } });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/movies/import-tmdb',
+    validate({ body: importMovieSchema }),
+    async (req, res, next) => {
+      try {
+        const { tmdbId, releaseDate, ...edits } = req.body;
+        const { ratingSuggestion: _ratingSuggestion, ...details } = await fetchTmdbMovie(tmdbId);
+        const data = {
+          ...details,
+          ...edits,
+          releaseDate: releaseDate ? new Date(`${releaseDate}T00:00:00.000Z`) : details.releaseDate,
+        };
+        if (
+          !data.title ||
+          !data.synopsis ||
+          !data.posterUrl ||
+          !data.releaseDate ||
+          !Number.isInteger(data.durationMin) ||
+          data.durationMin < 1
+        ) {
+          throw new AppError(
+            'TMDB_INCOMPLETE_MOVIE',
+            422,
+            'Vui lòng điền đủ thông tin phim trước khi lưu'
+          );
+        }
+        data.backdropUrl ||= data.posterUrl;
+        const movie = await prisma.movie.upsert({
+          where: { tmdbId },
+          create: { ...data, tmdbId, slug: `tmdb-${tmdbId}` },
+          update: data,
+        });
+        res.json({ movie });
+      } catch (err) {
+        if (err?.code === 'P2002') {
+          return next(
+            new AppError('CONFLICT', 409, 'Mã phim bị trùng. Vui lòng kiểm tra danh mục phim.')
+          );
+        }
+        return next(err);
+      }
+    }
+  );
 
   router.post('/movies', validate({ body: createMovieSchema }), async (req, res, next) => {
     try {
@@ -84,18 +221,31 @@ export function createAdminRouter({ prisma }) {
     }
   });
 
+  router.get(
+    '/showtimes/availability',
+    validate({ query: showtimeWindowSchema }),
+    async (req, res, next) => {
+      try {
+        const { startsAt, endsAt } = await getShowtimeWindow(prisma, req.validatedQuery);
+        const conflicts = await prisma.showtime.findMany({
+          where: {
+            status: 'SCHEDULED',
+            startsAt: { lt: endsAt },
+            endsAt: { gt: startsAt },
+          },
+          distinct: ['hallId'],
+          select: { hallId: true },
+        });
+        res.json({ unavailableHallIds: conflicts.map(({ hallId }) => hallId) });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.post('/showtimes', validate({ body: createShowtimeSchema }), async (req, res, next) => {
     try {
-      const movie = await prisma.movie.findUnique({
-        where: { id: req.body.movieId },
-        select: { durationMin: true },
-      });
-      if (!movie) {
-        return next(new AppError('NOT_FOUND', 404, 'Movie not found'));
-      }
-
-      const startsAt = new Date(req.body.startsAt);
-      const endsAt = new Date(startsAt.getTime() + (movie.durationMin + 15) * 60 * 1000);
+      const { startsAt, endsAt } = await getShowtimeWindow(prisma, req.body);
 
       const showtime = await prisma.showtime.create({
         data: {
@@ -113,7 +263,11 @@ export function createAdminRouter({ prisma }) {
       const msg = String(err?.message || '');
       if (err?.code === '23P01' || msg.includes('showtime_no_overlap')) {
         return next(
-          new AppError('SHOWTIME_OVERLAP', 409, 'Suất chiếu bị trùng giờ với suất khác trong cùng phòng')
+          new AppError(
+            'SHOWTIME_OVERLAP',
+            409,
+            'Suất chiếu bị trùng giờ với suất khác trong cùng phòng'
+          )
         );
       }
       return next(err);

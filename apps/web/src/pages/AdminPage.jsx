@@ -1,39 +1,82 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, Film, LayoutDashboard } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
+import { AdminSalesCharts } from '../features/admin/AdminSalesCharts.jsx';
+import { TmdbMovieForm } from '../features/admin/TmdbMovieForm.jsx';
 import { Button } from '../components/ui/index.js';
 import { apiFetch } from '../lib/api.js';
+import { useAuth } from '../lib/auth.jsx';
+
+const sections = [
+  { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
+  { id: 'movies', label: 'Phim', icon: Film },
+  { id: 'showtimes', label: 'Suất chiếu', icon: CalendarDays },
+];
+const formatNumber = new Intl.NumberFormat('vi-VN');
+const formatCurrency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+const formatDate = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
 
 export function AdminPage() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [section, setSection] = useState('overview');
+  const dashboard = useQuery({
+    queryKey: ['admin-dashboard', user.id],
+    queryFn: ({ signal }) => apiFetch('/api/admin/dashboard', { signal }),
+  });
+  const { stats, movies = [], halls = [], showtimes = [] } = dashboard.data || {};
+  const refreshDashboard = () => queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+
+  async function handleLogout() {
+    try {
+      await logout();
+    } finally {
+      queryClient.removeQueries({ queryKey: ['admin-dashboard'] });
+      queryClient.removeQueries({ queryKey: ['admin-sales-history'] });
+      queryClient.removeQueries({ queryKey: ['admin-showtime-availability'] });
+      navigate('/login', { replace: true });
+    }
+  }
+
   const [movieId, setMovieId] = useState('');
   const [hallId, setHallId] = useState('');
   const [startsAt, setStartsAt] = useState('');
   const [basePrice, setBasePrice] = useState('90000');
+  const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [tmdbId, setTmdbId] = useState('');
-  const [ageRating, setAgeRating] = useState('');
-  const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState(null);
-
-  async function handleImportMovie(event) {
-    event.preventDefault();
-    setImporting(true);
-    setImportResult(null);
-    try {
-      const { movie } = await apiFetch('/api/admin/movies/import-tmdb', {
-        method: 'POST',
-        body: JSON.stringify({ tmdbId: Number(tmdbId), ageRating }),
-      });
-      setMovieId(movie.id);
-      setImportResult({ message: `Đã lưu phim “${movie.title}”.` });
-    } catch (err) {
-      setImportResult({ error: err.message || 'Không thể nhập phim từ TMDB' });
-    } finally {
-      setImporting(false);
-    }
-  }
+  const startDate = new Date(`${startsAt}+07:00`);
+  const startIso = startsAt && !Number.isNaN(startDate.getTime()) ? startDate.toISOString() : '';
+  const availability = useQuery({
+    queryKey: ['admin-showtime-availability', user.id, movieId, startIso],
+    queryFn: ({ signal }) =>
+      apiFetch(
+        `/api/admin/showtimes/availability?${new URLSearchParams({
+          movieId,
+          startsAt: startIso,
+        })}`,
+        { signal }
+      ),
+    enabled: section === 'showtimes' && Boolean(movieId && startIso),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+  const availabilityReady = availability.isSuccess && !availability.isFetching;
+  const availableHalls = availabilityReady
+    ? halls.filter((hall) => !availability.data.unavailableHallIds.includes(hall.id))
+    : [];
+  const selectedHall = availableHalls.some((hall) => hall.id === hallId) ? hallId : '';
 
   async function handleCreateShowtime(e) {
     e.preventDefault();
+    if (!selectedHall) return;
+    setCreating(true);
     setMessage('');
     setError('');
     try {
@@ -41,121 +84,266 @@ export function AdminPage() {
         method: 'POST',
         body: JSON.stringify({
           movieId,
-          hallId,
-          startsAt: new Date(startsAt).toISOString(),
+          hallId: selectedHall,
+          startsAt: startIso,
           basePrice: Number(basePrice),
         }),
       });
+      setHallId('');
+      await Promise.all([
+        refreshDashboard(),
+        queryClient.invalidateQueries({ queryKey: ['admin-showtime-availability'] }),
+      ]);
       setMessage('Đã tạo suất chiếu mới.');
     } catch (err) {
+      if (err.code === 'SHOWTIME_OVERLAP') {
+        setHallId('');
+        await queryClient.invalidateQueries({ queryKey: ['admin-showtime-availability'] });
+      }
       setError(err.message || 'Không thể tạo suất chiếu');
+    } finally {
+      setCreating(false);
     }
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-6">
-      <h1 className="text-2xl font-bold text-[#F3F4F8]">Quản trị rạp phim</h1>
-
-      <form onSubmit={handleImportMovie} className="space-y-4 rounded-[16px] border border-[#262C3F] bg-[#131722] p-5">
-        <h2 className="text-lg font-semibold text-[#F3F4F8]">Nhập phim từ TMDB</h2>
-        <label className="block text-sm text-[#F3F4F8]">
-          Mã phim TMDB
-          <input
-            type="number"
-            min="1"
-            max="2147483647"
-            required
-            value={tmdbId}
-            onChange={(event) => setTmdbId(event.target.value)}
-            className="mt-1 block w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2"
-          />
-        </label>
-        <label className="block text-sm text-[#F3F4F8]">
-          Phân loại độ tuổi
-          <select
-            required
-            value={ageRating}
-            onChange={(event) => setAgeRating(event.target.value)}
-            className="mt-1 block w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2"
-          >
-            <option value="">Chọn phân loại</option>
-            {['P', 'K', 'T13', 'T16', 'T18'].map((rating) => (
-              <option key={rating} value={rating}>{rating}</option>
+    <div className="min-h-screen bg-[#0B0D12] text-[#F3F4F8] lg:grid lg:grid-cols-[230px_1fr]">
+      <aside className="border-b border-[#262C3F] bg-[#131722] p-5 lg:border-r lg:border-b-0">
+        <Link to="/" className="text-xl font-bold">
+          Book<span className="text-[#F5B301]">Tickets</span>
+        </Link>
+        <nav aria-label="Quản trị" className="mt-6 flex flex-wrap gap-2 lg:flex-col">
+          {sections.map(({ id, label, icon: Icon }) => (
+            <Button
+              key={id}
+              variant={section === id ? 'primary' : 'ghost'}
+              aria-pressed={section === id}
+              className="justify-start"
+              onClick={() => setSection(id)}
+            >
+              <Icon size={17} aria-hidden="true" />
+              {label}
+            </Button>
+          ))}
+        </nav>
+      </aside>
+      <main className="min-w-0 space-y-6 p-5 sm:p-8">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm text-[#9AA3B8]">Quản trị rạp phim</p>
+            <h1 className="text-3xl font-bold">
+              {sections.find(({ id }) => id === section).label}
+            </h1>
+          </div>
+          <Button variant="secondary" onClick={handleLogout}>
+            Đăng xuất
+          </Button>
+        </header>
+        {dashboard.isPending && <p role="status">Đang tải dữ liệu quản trị…</p>}
+        {dashboard.isError && (
+          <div role="alert" className="flex flex-wrap items-center gap-3">
+            <p>Không thể tải dữ liệu quản trị.</p>
+            <Button variant="secondary" onClick={() => dashboard.refetch()}>
+              Thử lại
+            </Button>
+          </div>
+        )}
+        {section === 'overview' && stats && (
+          <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['Doanh thu đã thanh toán', formatCurrency.format(stats.revenue)],
+              ['Vé đã bán', formatNumber.format(stats.ticketsSold)],
+              ['Suất chiếu sắp tới', formatNumber.format(stats.upcomingCount)],
+              ['Phim trong danh mục', formatNumber.format(stats.movieCount)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-2xl border border-[#262C3F] bg-[#131722] p-5">
+                <dt className="text-sm text-[#9AA3B8]">{label}</dt>
+                <dd className="mt-3 text-2xl font-bold text-[#F5B301]">{value}</dd>
+              </div>
             ))}
-          </select>
-        </label>
-        {importResult?.error && <p role="alert" className="text-sm text-[#E5484D]">{importResult.error}</p>}
-        {importResult?.message && <p role="status" className="text-sm text-[#30A46C]">{importResult.message}</p>}
-        <Button type="submit" loading={importing}>Nhập phim</Button>
-      </form>
+          </dl>
+        )}
 
-      <form
-        onSubmit={handleCreateShowtime}
-        className="space-y-4 rounded-[16px] border border-[#262C3F] bg-[#131722] p-5"
-      >
-        <h2 className="text-lg font-semibold text-[#F3F4F8]">Tạo suất chiếu</h2>
-        {message && (
-          <div className="rounded-[12px] border border-[#30A46C]/40 bg-[#30A46C]/10 p-3 text-sm text-[#30A46C]">
-            {message}
-          </div>
-        )}
-        {error && (
-          <div className="rounded-[12px] border border-[#E5484D]/40 bg-[#E5484D]/10 p-3 text-sm text-[#E5484D]" role="alert">
-            {error}
-          </div>
-        )}
-        <div>
-          <label htmlFor="admin-movie" className="mb-1 block text-xs text-[#9AA3B8]">
-            Movie ID (UUID)
-          </label>
-          <input
-            id="admin-movie"
-            required
-            value={movieId}
-            onChange={(e) => setMovieId(e.target.value)}
-            className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
+        {section === 'overview' && <AdminSalesCharts userId={user.id} />}
+
+        <section hidden={section !== 'movies'} className="space-y-5">
+          <TmdbMovieForm
+            onSaved={async (movie) => {
+              setMovieId(movie.id);
+              await refreshDashboard();
+            }}
           />
-        </div>
-        <div>
-          <label htmlFor="admin-hall" className="mb-1 block text-xs text-[#9AA3B8]">
-            Hall ID (UUID)
-          </label>
-          <input
-            id="admin-hall"
-            required
-            value={hallId}
-            onChange={(e) => setHallId(e.target.value)}
-            className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
-          />
-        </div>
-        <div>
-          <label htmlFor="admin-start" className="mb-1 block text-xs text-[#9AA3B8]">
-            Giờ bắt đầu
-          </label>
-          <input
-            id="admin-start"
-            type="datetime-local"
-            required
-            value={startsAt}
-            onChange={(e) => setStartsAt(e.target.value)}
-            className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
-          />
-        </div>
-        <div>
-          <label htmlFor="admin-price" className="mb-1 block text-xs text-[#9AA3B8]">
-            Giá cơ bản (VND)
-          </label>
-          <input
-            id="admin-price"
-            type="number"
-            required
-            value={basePrice}
-            onChange={(e) => setBasePrice(e.target.value)}
-            className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
-          />
-        </div>
-        <Button type="submit">Tạo suất chiếu</Button>
-      </form>
+
+          {dashboard.data && (
+            <div className="rounded-2xl border border-[#262C3F] bg-[#131722] p-5">
+              <h2 className="mb-3 text-lg font-semibold">Danh mục phim</h2>
+              {movies.length === 0 ? (
+                <p>Chưa có phim.</p>
+              ) : (
+                <ul className="max-h-[32rem] divide-y divide-[#262C3F] overflow-auto">
+                  {movies.map((movie) => (
+                    <li key={movie.id} className="flex flex-wrap justify-between gap-3 py-3">
+                      <Link to={`/movies/${movie.slug}`} className="hover:underline">
+                        {movie.title}
+                      </Link>
+                      <span className="text-sm text-[#9AA3B8]">{movie.ageRating}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section hidden={section !== 'showtimes'} className="space-y-5">
+          <form
+            onSubmit={handleCreateShowtime}
+            className="space-y-4 rounded-[16px] border border-[#262C3F] bg-[#131722] p-5"
+          >
+            <h2 className="text-lg font-semibold text-[#F3F4F8]">Tạo suất chiếu</h2>
+            {message && (
+              <div className="rounded-[12px] border border-[#30A46C]/40 bg-[#30A46C]/10 p-3 text-sm text-[#30A46C]">
+                {message}
+              </div>
+            )}
+            {error && (
+              <div
+                className="rounded-[12px] border border-[#E5484D]/40 bg-[#E5484D]/10 p-3 text-sm text-[#E5484D]"
+                role="alert"
+              >
+                {error}
+              </div>
+            )}
+            <div>
+              <label htmlFor="admin-movie" className="mb-1 block text-xs text-[#9AA3B8]">
+                Phim
+              </label>
+              <select
+                id="admin-movie"
+                required
+                value={movieId}
+                onChange={(e) => {
+                  setMovieId(e.target.value);
+                  setHallId('');
+                }}
+                className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
+              >
+                <option value="">Chọn phim</option>
+                {movies.map((movie) => (
+                  <option key={movie.id} value={movie.id}>
+                    {movie.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="admin-start" className="mb-1 block text-xs text-[#9AA3B8]">
+                Giờ bắt đầu (giờ Việt Nam)
+              </label>
+              <input
+                id="admin-start"
+                type="datetime-local"
+                required
+                value={startsAt}
+                onChange={(e) => {
+                  setStartsAt(e.target.value);
+                  setHallId('');
+                }}
+                className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
+              />
+            </div>
+            <div>
+              <label htmlFor="admin-hall" className="mb-1 block text-xs text-[#9AA3B8]">
+                Rạp và phòng chiếu
+              </label>
+              <select
+                id="admin-hall"
+                required
+                value={selectedHall}
+                disabled={!availableHalls.length || creating}
+                onChange={(e) => setHallId(e.target.value)}
+                className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
+              >
+                <option value="">
+                  {movieId && startIso ? 'Chọn phòng còn trống' : 'Chọn phim và giờ bắt đầu trước'}
+                </option>
+                {availableHalls.map((hall) => (
+                  <option key={hall.id} value={hall.id}>
+                    {hall.cinema.name} · {hall.name}
+                  </option>
+                ))}
+              </select>
+              {availability.isFetching && (
+                <p role="status" className="mt-2 text-sm">
+                  Đang kiểm tra lịch phòng…
+                </p>
+              )}
+              {availabilityReady && availableHalls.length === 0 && (
+                <p role="status" className="mt-2 text-sm">
+                  Không có phòng trống. Hãy chọn giờ bắt đầu khác.
+                </p>
+              )}
+              {availability.isError && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p role="alert" className="text-sm">
+                    Không thể kiểm tra lịch phòng.
+                  </p>
+                  <Button size="sm" variant="secondary" onClick={() => availability.refetch()}>
+                    Thử lại
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div>
+              <label htmlFor="admin-price" className="mb-1 block text-xs text-[#9AA3B8]">
+                Giá cơ bản (VND)
+              </label>
+              <input
+                id="admin-price"
+                type="number"
+                required
+                value={basePrice}
+                onChange={(e) => setBasePrice(e.target.value)}
+                className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
+              />
+            </div>
+            <Button type="submit" loading={creating} disabled={!selectedHall}>
+              Tạo suất chiếu
+            </Button>
+          </form>
+          {dashboard.data && (
+            <div className="overflow-x-auto rounded-2xl border border-[#262C3F] bg-[#131722] p-5">
+              <h2 className="mb-3 text-lg font-semibold">25 suất chiếu sắp tới gần nhất</h2>
+              {showtimes.length === 0 ? (
+                <p>Chưa có suất chiếu sắp tới.</p>
+              ) : (
+                <table className="w-full text-left text-sm">
+                  <thead className="text-[#9AA3B8]">
+                    <tr>
+                      <th className="p-2">Phim</th>
+                      <th className="p-2">Rạp / phòng</th>
+                      <th className="p-2">Giờ chiếu (VN)</th>
+                      <th className="p-2">Giá cơ bản</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {showtimes.map((showtime) => (
+                      <tr key={showtime.id} className="border-t border-[#262C3F]">
+                        <td className="p-2">{showtime.movie.title}</td>
+                        <td className="p-2">
+                          {showtime.hall.cinema.name} · {showtime.hall.name}
+                        </td>
+                        <td className="p-2">{formatDate.format(new Date(showtime.startsAt))}</td>
+                        <td className="p-2">{formatCurrency.format(showtime.basePrice)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+        </section>
+      </main>
     </div>
   );
 }

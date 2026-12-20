@@ -1,11 +1,7 @@
 # BookTickets
 
-Hệ thống đặt vé sự kiện chống đặt trùng (Concurrency-Safe Ticket Booking).
+Hệ thống đặt vé xem phim.
 Kết hợp **Redis Lua atomic hold**, **PostgreSQL partial unique index**, và **row-level locking (`SELECT ... FOR UPDATE`) + idempotency key** để đảm bảo tuyệt đối không bán trùng ghế ngay cả khi hàng trăm người cùng tranh một ghế.
-
-## Demo
-
-> **[Placeholder]** Thêm ảnh/GIF quay màn hình luồng chọn ghế realtime → giữ chỗ → đếm ngược thanh toán tại đây.
 
 ## Chạy nhanh (1 lệnh)
 
@@ -58,4 +54,4 @@ Xem chi tiết tại [docs/LOADTEST.md](./docs/LOADTEST.md). Tái chạy bằng 
 
 ### Nhập phim từ TMDB
 
-Thêm API Read Access Token của TMDB vào biến TMDB_READ_ACCESS_TOKEN trong .env. Chạy npm run db:generate và npm run db:migrate khi phát triển cục bộ, sau đó khởi động lại API. Vào /admin, nhập mã phim TMDB (ví dụ 550 từ URL /movie/550), chọn phân loại độ tuổi rồi bấm Nhập phim. Nhập lại cùng mã sẽ cập nhật bản ghi hiện có. Trailer YouTube sẽ hiển thị trên trang phim khi TMDB có dữ liệu.
+Thêm API Read Access Token của TMDB vào biến TMDB_READ_ACCESS_TOKEN trong .env. Chạy npm run db:generate và npm run db:migrate khi phát triển cục bộ, sau đó khởi động lại API. Vào /admin, mở mục Phim, tìm tên phim trên TMDB và chọn đúng kết quả. Kiểm tra thông tin và phân loại độ tuổi đã điền sẵn, chỉnh sửa rồi bấm **Lưu**. Nhập lại cùng mã sẽ cập nhật bản ghi hiện có. Trailer YouTube sẽ hiển thị trên trang phim khi TMDB có dữ liệu.

@@ -44,6 +44,7 @@ export function Navbar() {
                 Vé của tôi
               </Link>
             )}
+            {user?.role === 'ADMIN' && <Link to="/admin">Quản trị</Link>}
           </nav>
         </div>
 

@@ -87,6 +87,37 @@ describe('MoviesPage (C07)', () => {
     expect(screen.getAllByText('Phim 1')).toHaveLength(1);
   });
 
+  it('debounces a keyword and clears an in-flight search back to the catalog', async () => {
+    const movie = { id: 'm1', slug: 'm1', title: 'Phim trong danh mục', durationMin: 100, ageRating: 'P', posterUrl: '/1.svg' };
+    let searchSignal;
+    const fetchMock = vi.fn((url, options) => {
+      if (new URL(url, 'http://localhost').searchParams.has('q')) {
+        searchSignal = options.signal;
+        return new Promise((_, reject) => {
+          searchSignal.addEventListener('abort', () => reject(searchSignal.reason), { once: true });
+        });
+      }
+      return Promise.resolve(Response.json({ items: [movie], nextCursor: null }));
+    });
+    globalThis.fetch = fetchMock;
+    renderMovies();
+    expect(await screen.findByText(movie.title)).toBeInTheDocument();
+
+    const input = screen.getByRole('searchbox', { name: 'Tìm kiếm phim' });
+    fireEvent.change(input, { target: { value: 'phi' } });
+    fireEvent.change(input, { target: { value: 'phim hay' } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Đang tải')).toBeInTheDocument();
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(fetchMock.mock.calls[1][0]).toContain('q=phim+hay');
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa tìm kiếm' }));
+
+    expect(input).toHaveValue('');
+    expect(await screen.findByText(movie.title)).toBeInTheDocument();
+    expect(searchSignal.aborted).toBe(true);
+  });
+
   it('restores filter state from URL query params', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ items: [], nextCursor: null }), { status: 200 })

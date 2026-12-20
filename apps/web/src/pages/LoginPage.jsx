@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { PasswordInput } from '../components/PasswordInput.jsx';
 import { Button } from '../components/ui/index.js';
 import { useAuth } from '../lib/auth.jsx';
 
@@ -19,8 +20,8 @@ export function LoginPage() {
     setError('');
     setSubmitting(true);
     try {
-      await login({ email, password });
-      navigate(from, { replace: true });
+      const user = await login({ email, password });
+      navigate(user.role === 'ADMIN' ? '/admin' : from, { replace: true });
     } catch (err) {
       setError(err.message || 'Đăng nhập thất bại');
     } finally {
@@ -57,13 +58,12 @@ export function LoginPage() {
           <label className="mb-1 block text-sm font-medium text-[#9AA3B8]" htmlFor="password">
             Mật khẩu
           </label>
-          <input
+          <PasswordInput
             id="password"
-            type="password"
+            autoComplete="current-password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2.5 text-sm text-[#F3F4F8] focus:border-[#F5B301] focus:outline-none"
           />
         </div>
         <Button type="submit" loading={submitting} className="w-full">
