@@ -3,6 +3,13 @@ import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { fetchTmdbMovie } from './tmdb.js';
+
+const ageRatingSchema = z.enum(['P', 'K', 'T13', 'T16', 'T18']);
+const importMovieSchema = z.object({
+  tmdbId: z.number().int().positive().max(2147483647),
+  ageRating: ageRatingSchema,
+});
 
 const createMovieSchema = z.object({
   slug: z.string().min(1),
@@ -10,7 +17,7 @@ const createMovieSchema = z.object({
   synopsis: z.string().min(1),
   durationMin: z.number().int().positive(),
   genres: z.array(z.string()).min(1),
-  ageRating: z.enum(['P', 'K', 'T13', 'T16', 'T18']),
+  ageRating: ageRatingSchema,
   releaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   language: z.string().min(1),
   director: z.string().min(1),
@@ -41,6 +48,24 @@ const hideReviewSchema = z.object({
 export function createAdminRouter({ prisma }) {
   const router = Router();
   router.use(requireAuth, requireRole('ADMIN'));
+
+  router.post('/movies/import-tmdb', validate({ body: importMovieSchema }), async (req, res, next) => {
+    try {
+      const { tmdbId, ageRating } = req.body;
+      const data = { ...(await fetchTmdbMovie(tmdbId)), ageRating };
+      const movie = await prisma.movie.upsert({
+        where: { tmdbId },
+        create: { ...data, tmdbId, slug: `tmdb-${tmdbId}` },
+        update: data,
+      });
+      res.json({ movie });
+    } catch (err) {
+      if (err?.code === 'P2002') {
+        return next(new AppError('CONFLICT', 409, 'Mã phim bị trùng. Vui lòng kiểm tra danh mục phim.'));
+      }
+      return next(err);
+    }
+  });
 
   router.post('/movies', validate({ body: createMovieSchema }), async (req, res, next) => {
     try {

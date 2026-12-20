@@ -36,6 +36,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3002
+      TMDB_READ_ACCESS_TOKEN: ${TMDB_READ_ACCESS_TOKEN:-}
       LOG_LEVEL: info
       DATABASE_URL: postgresql://ticketrush:ticketrush@postgres:5432/ticketrush
       REDIS_URL: redis://redis:6379/0

@@ -55,3 +55,7 @@ Xem chi tiết tại [docs/LOADTEST.md](./docs/LOADTEST.md). Tái chạy bằng 
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — Sơ đồ kiến trúc & sequence diagrams
 - [docs/LOADTEST.md](./docs/LOADTEST.md) — Kết quả benchmark 3 lần chạy
 - [docs/NOTES.md](./docs/NOTES.md) — Ghi chú kỹ thuật & trả lời 13 câu hỏi phỏng vấn
+
+### Nhập phim từ TMDB
+
+Thêm API Read Access Token của TMDB vào biến TMDB_READ_ACCESS_TOKEN trong .env. Chạy npm run db:generate và npm run db:migrate khi phát triển cục bộ, sau đó khởi động lại API. Vào /admin, nhập mã phim TMDB (ví dụ 550 từ URL /movie/550), chọn phân loại độ tuổi rồi bấm Nhập phim. Nhập lại cùng mã sẽ cập nhật bản ghi hiện có. Trailer YouTube sẽ hiển thị trên trang phim khi TMDB có dữ liệu.

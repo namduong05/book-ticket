@@ -119,6 +119,7 @@ model Seat {
 
 model Movie {
   id            String           @id @default(uuid()) @db.Uuid
+  tmdbId        Int?             @unique
   slug          String           @unique
   title         String
   originalTitle String?

@@ -76,8 +76,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat }) {
         </div>
         <div className="space-y-2">
           {Array.from(rowsMap.entries()).map(([row, rowSeats]) => (
-            <div key={row} className="flex items-center gap-2">
-              <span className="w-6 shrink-0 text-xs font-bold text-[#9AA3B8]">{row}</span>
+            <div key={row} className="flex items-center justify-center gap-2">
               <div className="flex gap-1.5">
                 {rowSeats.map((seat) => {
                   const isSelected = selectedSet.has(seat.id);

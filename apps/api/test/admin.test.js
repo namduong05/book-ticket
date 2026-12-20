@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { seed } from '../prisma/seed.js';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
@@ -23,6 +23,49 @@ describe('Admin API (C13)', () => {
   beforeEach(async () => {
     await resetDb();
     await seed(prisma);
+  });
+
+  it('imports TMDB images and a fallback trailer and keeps the movie ID on reimport', async () => {
+    const admin = await prisma.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
+    const mockFetch = vi.fn(async (url) => {
+      const localized = new URL(url).searchParams.get('language') === 'vi-VN';
+      return globalThis.Response.json({
+        title: localized ? 'Phim thử nghiệm' : 'Test movie',
+        overview: localized ? '' : 'English synopsis',
+        original_language: 'en',
+        runtime: 100,
+        release_date: '2026-12-01',
+        genres: [{ name: 'Drama' }],
+        poster_path: '/poster.jpg',
+        backdrop_path: '/backdrop.jpg',
+        videos: { results: localized ? [] : [{ site: 'YouTube', type: 'Trailer', key: 'abcdefghijk' }] },
+      });
+    });
+    vi.stubEnv('TMDB_READ_ACCESS_TOKEN', 'test-token');
+    vi.stubGlobal('fetch', mockFetch);
+    try {
+      const importMovie = (ageRating) => request(app)
+        .post('/api/admin/movies/import-tmdb')
+        .set('Authorization', `Bearer ${signToken(admin)}`)
+        .send({ tmdbId: 550, ageRating });
+
+      const first = await importMovie('T16');
+      expect(first.status).toBe(200);
+      expect(first.body.movie).toMatchObject({
+        tmdbId: 550,
+        title: 'Phim thử nghiệm',
+        synopsis: 'English synopsis',
+        posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
+        trailerUrl: 'https://www.youtube-nocookie.com/embed/abcdefghijk',
+      });
+      const second = await importMovie('T18');
+      expect(second.status).toBe(200);
+      expect(second.body.movie).toMatchObject({ id: first.body.movie.id, ageRating: 'T18' });
+      expect(await prisma.movie.count({ where: { tmdbId: 550 } })).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('returns 403 FORBIDDEN when a non-admin user calls admin endpoints', async () => {
