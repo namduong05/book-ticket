@@ -1,4 +1,4 @@
-# TicketRush
+# BookTickets
 
 Hệ thống đặt vé sự kiện chống đặt trùng (Concurrency-Safe Ticket Booking).
 Kết hợp **Redis Lua atomic hold**, **PostgreSQL partial unique index**, và **row-level locking (`SELECT ... FOR UPDATE`) + idempotency key** để đảm bảo tuyệt đối không bán trùng ghế ngay cả khi hàng trăm người cùng tranh một ghế.

@@ -106,7 +106,7 @@ describe('Cinema schema, constraints, pricing and seed (C01)', () => {
     const hall = await prisma.hall.findFirstOrThrow({ include: { seats: { take: 1 } } });
     const seat = hall.seats[0];
     const showtimes = await prisma.showtime.findMany({
-      where: { hallId: hall.id },
+      where: { hallId: hall.id, bookingSeats: { none: { seatId: seat.id, isActive: true } } },
       take: 2,
     });
 
@@ -159,8 +159,8 @@ describe('Cinema schema, constraints, pricing and seed (C01)', () => {
   it('blocks review rating 0 and 6 via CHECK constraint', async () => {
     await seed(prisma);
     const user = await prisma.user.findFirstOrThrow({ where: { role: 'USER' } });
-    const movie = await prisma.movie.findFirstOrThrow();
-    const showtime = await prisma.showtime.findFirstOrThrow({ where: { movieId: movie.id } });
+    const showtime = await prisma.showtime.findFirstOrThrow();
+    const movie = await prisma.movie.findUniqueOrThrow({ where: { id: showtime.movieId } });
 
     const b1 = await prisma.booking.create({
       data: { id: randomUUID(), userId: user.id, showtimeId: showtime.id, status: 'CONFIRMED', totalAmount: 90000 },

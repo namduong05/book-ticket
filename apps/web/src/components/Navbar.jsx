@@ -28,7 +28,7 @@ export function Navbar() {
           <Link to="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-[#F3F4F8]">
             <Film className="h-5 w-5 text-[#F5B301]" aria-hidden="true" />
             <span>
-              Ticket<span className="text-[#F5B301]">Rush</span>
+              <span className="text-[#F5B301]">Book</span>Tickets
             </span>
           </Link>
           <CitySelect />

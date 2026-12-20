@@ -3,7 +3,7 @@ import { Router } from 'express';
 const openApiSpec = {
   openapi: '3.0.3',
   info: {
-    title: 'TicketRush API',
+    title: 'BookTickets API',
     version: '0.1.0',
     description: 'Concurrency-safe ticket booking API (Redis Lua hold + Postgres partial unique index).',
   },
@@ -64,7 +64,7 @@ export function createDocsRouter() {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>TicketRush API Docs</title>
+  <title>BookTickets API Docs</title>
   <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
 </head>
 <body>

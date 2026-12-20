@@ -1,11 +1,16 @@
 import { createContext, useCallback, useContext, useState } from 'react';
 
-const CITY_STORAGE_KEY = 'ticketrush_city';
+const CITY_STORAGE_KEY = 'booktickets_city';
+const LEGACY_CITY_STORAGE_KEY = 'ticketrush_city';
 const DEFAULT_CITY = 'ho-chi-minh';
 
 function readStoredCity() {
   try {
-    return localStorage.getItem(CITY_STORAGE_KEY) || DEFAULT_CITY;
+    const city = localStorage.getItem(CITY_STORAGE_KEY);
+    if (city) return city;
+    const legacyCity = localStorage.getItem(LEGACY_CITY_STORAGE_KEY);
+    if (legacyCity) localStorage.setItem(CITY_STORAGE_KEY, legacyCity);
+    return legacyCity || DEFAULT_CITY;
   } catch {
     return DEFAULT_CITY;
   }

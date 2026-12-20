@@ -1,4 +1,4 @@
-# TicketRush — Ghi chú kỹ thuật & Ôn phỏng vấn
+# BookTickets — Ghi chú kỹ thuật & Ôn phỏng vấn
 
 Tài liệu này ghi lại các quyết định thiết kế, lý do, đánh đổi và cách kiểm chứng qua từng task.
 

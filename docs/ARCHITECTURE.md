@@ -1,4 +1,4 @@
-# Kiến trúc TicketRush
+# Kiến trúc BookTickets
 
 ## 1. Sơ đồ tổng quan
 

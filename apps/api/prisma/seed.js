@@ -452,7 +452,7 @@ async function generateShowtimesForHalls(prisma, halls, nowShowingMovies) {
 }
 
 /**
- * Idempotent database seed for TicketRush Cinema.
+ * Idempotent database seed for BookTickets Cinema.
  * @param {import('@prisma/client').PrismaClient} prisma
  * @param {{ refreshShowtimes?: boolean }} [options]
  */

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('TicketRush Cinema E2E', () => {
+test.describe('BookTickets Cinema E2E', () => {
   test('golden path: register, browse movie, pick 2 seats, hold, pay, and view QR ticket', async ({
     page,
   }) => {

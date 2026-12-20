@@ -26,7 +26,7 @@ export function CinemasPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <h1 className="text-2xl font-bold text-[#F3F4F8]">Hệ thống rạp TicketRush</h1>
+        <h1 className="text-2xl font-bold text-[#F3F4F8]">Hệ thống BookTickets</h1>
         <div className="flex flex-wrap gap-2">
           {CITY_FILTERS.map((c) => (
             <Chip key={c.slug || 'all'} active={city === c.slug} onClick={() => setCity(c.slug)}>

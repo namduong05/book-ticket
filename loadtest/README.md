@@ -1,4 +1,4 @@
-# TicketRush Load Test
+# BookTickets Load Test
 
 Kiểm chứng bất biến không bán trùng dưới tải đồng thời cao:
 
