@@ -77,6 +77,21 @@ export function MovieDetailPage() {
       ),
   });
 
+  const nextShowtimeQuery = useQuery({
+    queryKey: ['next-movie-showtime', slug, city, selectedDate, days.at(-1).value],
+    enabled: Boolean(movieQuery.data?.movie) &&
+      showtimesQuery.isSuccess && showtimesQuery.data.showtimes.length === 0,
+    queryFn: async ({ signal }) => {
+      for (const day of days.filter(({ value }) => value > selectedDate)) {
+        const params = new URLSearchParams({ date: day.value, city });
+        const { showtimes } = await apiFetch(`/api/movies/${slug}/showtimes?${params}`, { signal });
+        if (showtimes.length) return day;
+      }
+      return null;
+    },
+    retry: false,
+  });
+
   const eligibilityQuery = useQuery({
     queryKey: ['review-eligibility', slug],
     queryFn: () => apiFetch(`/api/movies/${slug}/reviews/eligibility`),
@@ -210,7 +225,14 @@ export function MovieDetailPage() {
         ) : showtimes.length === 0 ? (
           <EmptyState
             title="Chưa có suất chiếu trong ngày này"
-            description="Hãy thử chọn ngày khác hoặc đổi thành phố ở thanh trên cùng."
+            description={nextShowtimeQuery.data
+              ? `Ngày kế tiếp có suất: ${nextShowtimeQuery.data.label}.`
+              : 'Hãy thử chọn ngày khác hoặc đổi thành phố ở thanh trên cùng.'}
+            action={nextShowtimeQuery.data && (
+              <Button onClick={() => setSelectedDate(nextShowtimeQuery.data.value)}>
+                Xem suất ngày {nextShowtimeQuery.data.label}
+              </Button>
+            )}
           />
         ) : (
           <div className="space-y-4">

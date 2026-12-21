@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { ClearSearchButton } from '../components/ClearSearchButton.jsx';
 import { MovieCard } from '../components/MovieCard.jsx';
 import { Button, Chip, EmptyState, ErrorState, Skeleton, Tabs } from '../components/ui/index.js';
@@ -10,8 +10,12 @@ import { useCity } from '../lib/city.jsx';
 
 const GENRES = ['Hành động', 'Tâm lý', 'Hài', 'Kinh dị', 'Gia đình', 'Viễn tưởng', 'Trinh thám'];
 
+const catalogPositions = new Map();
+
 export function MoviesPage() {
   const { city } = useCity();
+  const { key } = useLocation();
+  const navigationType = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const status = searchParams.get('status') === 'coming_soon' ? 'coming_soon' : 'now_showing';
@@ -69,8 +73,8 @@ export function MoviesPage() {
   }
 
   useEffect(() => {
-    setWindowIndex(0);
-  }, [status, genre, sort, q, city]);
+    setWindowIndex(navigationType === 'POP' ? catalogPositions.get(key)?.windowIndex ?? 0 : 0);
+  }, [key, navigationType, status, genre, sort, q, city]);
 
   const query = useInfiniteQuery({
     queryKey: ['movies', 'list', { status, genre, sort, q, city }],
@@ -97,8 +101,23 @@ export function MoviesPage() {
     }
   }
 
+  useLayoutEffect(() => {
+    const saved = navigationType === 'POP' && catalogPositions.get(key);
+    if (!saved || !query.isSuccess || windowIndex !== saved.windowIndex) return;
+    catalogPositions.delete(key);
+    globalThis.scrollTo(0, saved.top);
+  }, [key, navigationType, query.isSuccess, windowIndex]);
+
   return (
-    <div className="space-y-6">
+    <div
+      className="space-y-6"
+      onClickCapture={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (event.target.closest('a[href^="/movies/"]')) {
+          catalogPositions.set(key, { top: globalThis.scrollY, windowIndex });
+        }
+      }}
+    >
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <h1 className="text-2xl font-bold text-ink">Danh sách phim</h1>
         <Tabs

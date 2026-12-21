@@ -49,6 +49,7 @@ describe('MovieDetailPage & ShowtimeButton (C08)', () => {
   });
 
   it('hides unsafe non-YouTube trailer URLs, switches date, and shows Write Review only when eligible', async () => {
+    let firstDate;
     const fetchMock = vi.fn((url) => {
       if (url === '/api/auth/refresh') {
         return Promise.resolve(
@@ -84,7 +85,13 @@ describe('MovieDetailPage & ShowtimeButton (C08)', () => {
         );
       }
       if (url.includes('/api/movies/phim-test/showtimes')) {
-        return Promise.resolve(new Response(JSON.stringify({ showtimes: [] }), { status: 200 }));
+        const date = new URLSearchParams(url.split('?')[1]).get('date');
+        firstDate ??= date;
+        const showtimes = date === firstDate ? [] : [{
+          cinema: { id: 'c1', name: 'Rạp có suất', address: 'Địa chỉ rạp' },
+          groups: [],
+        }];
+        return Promise.resolve(new Response(JSON.stringify({ showtimes }), { status: 200 }));
       }
       if (url === '/api/movies/phim-test/reviews/eligibility') {
         return Promise.resolve(new Response(JSON.stringify({ eligible: true }), { status: 200 }));
@@ -132,14 +139,9 @@ describe('MovieDetailPage & ShowtimeButton (C08)', () => {
       expect(screen.getByRole('button', { name: 'Viết đánh giá' })).toBeInTheDocument();
     });
 
-    // Clicking another date chip triggers showtimes API with new date
-    const chips = screen.getAllByRole('button').filter((b) => b.textContent !== 'Hôm nay' && b.textContent !== 'Viết đánh giá' && b.textContent !== 'Mới nhất' && b.textContent !== 'Điểm cao nhất');
-    if (chips.length > 0) {
-      fireEvent.click(chips[0]);
-      await waitFor(() => {
-        const showtimeCalls = fetchMock.mock.calls.filter((c) => c[0].includes('/showtimes?date='));
-        expect(showtimeCalls.length).toBeGreaterThanOrEqual(2);
-      });
-    }
+    const nextDate = await screen.findByRole('button', { name: /Xem suất ngày/ });
+    expect(screen.queryByText('Rạp có suất')).not.toBeInTheDocument();
+    fireEvent.click(nextDate);
+    expect(await screen.findByText('Rạp có suất')).toBeInTheDocument();
   });
 });

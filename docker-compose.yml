@@ -44,7 +44,7 @@ services:
       JWT_ACCESS_TTL: 15m
       REFRESH_TTL_DAYS: 7
       HOLD_TTL_SECONDS: 300
-      MAX_SEATS_PER_BOOKING: 6
+      MAX_SEATS_PER_BOOKING: 8
       CORS_ORIGIN: http://localhost:5175
       RUN_MIGRATIONS: 'true'
       SEED_ON_START: ${SEED_ON_START:-false}
