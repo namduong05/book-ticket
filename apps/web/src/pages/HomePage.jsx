@@ -43,7 +43,7 @@ export function HomePage() {
   });
 
   return (
-    <div className="space-y-10">
+    <div className="home-sections space-y-10">
       <HeroCarousel
         movies={featuredQuery.data?.movies || []}
         isLoading={featuredQuery.isLoading}

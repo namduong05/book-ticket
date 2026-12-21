@@ -15,6 +15,7 @@ import {
   RatingBars,
   Skeleton,
 } from '../components/ui/index.js';
+import { tmdbImageSrcSet } from '../lib/tmdbImages.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useCity } from '../lib/city.jsx';
@@ -127,6 +128,9 @@ export function MovieDetailPage() {
         <div className="relative min-h-[260px] w-full">
           <img
             src={movie.backdropUrl}
+            srcSet={tmdbImageSrcSet(movie.backdropUrl, [300, 780, 1280])}
+            sizes="(max-width: 1232px) calc(100vw - 32px), 1200px"
+            fetchPriority="high"
             alt=""
             className="absolute inset-0 h-full w-full object-cover opacity-30"
           />
@@ -134,6 +138,10 @@ export function MovieDetailPage() {
           <div className="relative flex flex-col gap-6 p-6 sm:flex-row sm:p-8">
             <img
               src={movie.posterUrl}
+              srcSet={tmdbImageSrcSet(movie.posterUrl, [154, 185, 342, 500])}
+              sizes="(min-width: 640px) 176px, 144px"
+              width={176}
+              height={264}
               alt={movie.title}
               className="aspect-[2/3] w-36 shrink-0 rounded-[14px] border border-outline object-cover shadow-lg sm:w-44"
             />

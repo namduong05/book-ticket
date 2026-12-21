@@ -1,5 +1,6 @@
 import { Clock, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { tmdbImageSrcSet } from '../lib/tmdbImages.js';
 import { Badge } from './ui/index.js';
 
 export function MovieCard({ movie }) {
@@ -11,6 +12,9 @@ export function MovieCard({ movie }) {
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-[16px] border border-outline bg-panel">
         <img
           src={movie.posterUrl}
+          srcSet={tmdbImageSrcSet(movie.posterUrl, [185, 342, 500])}
+          sizes="(min-width: 640px) 190px, 160px"
+          decoding="async"
           alt={movie.title}
           loading="lazy"
           className="h-full w-full object-cover transition duration-200 group-hover:scale-105"

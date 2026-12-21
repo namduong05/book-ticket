@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Play, Ticket } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { tmdbImageSrcSet } from '../lib/tmdbImages.js';
 import { Link } from 'react-router-dom';
 import { Badge, Button, ErrorState, Skeleton } from './ui/index.js';
 
@@ -62,6 +63,9 @@ export function HeroCarousel({ movies = [], isLoading = false, error = null, onR
       <div className="relative aspect-[16/9] max-h-[440px] w-full">
         <img
           src={current.backdropUrl}
+          srcSet={tmdbImageSrcSet(current.backdropUrl, [300, 780, 1280])}
+          sizes="(max-width: 1232px) calc(100vw - 32px), 1200px"
+          fetchPriority="high"
           alt={current.title}
           className="h-full w-full object-cover"
         />
@@ -112,7 +116,7 @@ export function HeroCarousel({ movies = [], isLoading = false, error = null, onR
           >
             <ChevronRight className="h-5 w-5" />
           </button>
-          <div className="absolute right-6 bottom-4 flex gap-1.5">
+          <div className="absolute right-6 bottom-0 flex">
             {movies.map((m, idx) => (
               <button
                 key={m.id}
@@ -120,10 +124,14 @@ export function HeroCarousel({ movies = [], isLoading = false, error = null, onR
                 aria-label={`Chọn slide ${idx + 1}`}
                 aria-current={idx === index % count ? 'true' : undefined}
                 onClick={() => setIndex(idx)}
-                className={`h-2 rounded-full transition-all ${
-                  idx === index % count ? 'w-6 bg-[#F5B301]' : 'w-2 bg-subtle/50'
-                }`}
-              />
+                className="grid h-6 w-6 place-items-center"
+              >
+                <span
+                  className={`h-2 rounded-full transition-all ${
+                    idx === index % count ? 'w-5 bg-[#F5B301]' : 'w-2 bg-subtle/50'
+                  }`}
+                />
+              </button>
             ))}
           </div>
         </>
