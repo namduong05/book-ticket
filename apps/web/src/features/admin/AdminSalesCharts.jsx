@@ -36,7 +36,7 @@ export function AdminSalesCharts({ userId }) {
           <h2 id="sales-heading" className="text-xl font-semibold">
             Thống kê bán vé
           </h2>
-          <p className="text-sm text-[#9AA3B8]">{periods[period].range} · Giờ Việt Nam</p>
+          <p className="text-sm text-subtle">{periods[period].range} · Giờ Việt Nam</p>
         </div>
         <div role="group" aria-label="Kỳ thống kê" className="flex gap-2">
           {Object.entries(periods).map(([value, { label }]) => (
@@ -82,14 +82,14 @@ export function AdminSalesCharts({ userId }) {
             />
           </div>
           {revenue === 0 && tickets === 0 && (
-            <p className="text-sm text-[#9AA3B8]">
+            <p className="text-sm text-subtle">
               Chưa có giao dịch thanh toán thành công trong kỳ này.
             </p>
           )}
-          <details className="rounded-2xl border border-[#262C3F] bg-[#131722] p-4">
+          <details className="rounded-2xl border border-outline bg-panel p-4">
             <summary className="cursor-pointer text-sm font-semibold">Xem dữ liệu chi tiết</summary>
             <table className="mt-3 w-full text-left text-sm">
-              <thead className="text-[#9AA3B8]">
+              <thead className="text-subtle">
                 <tr>
                   <th scope="col">Thời gian</th>
                   <th scope="col">Doanh thu</th>
@@ -98,7 +98,7 @@ export function AdminSalesCharts({ userId }) {
               </thead>
               <tbody>
                 {points.map((point) => (
-                  <tr key={point.date} className="border-t border-[#262C3F]">
+                  <tr key={point.date} className="border-t border-outline">
                     <td className="py-2">{formatBucket(point.date, period)}</td>
                     <td>{currency.format(point.revenue)}</td>
                     <td>{number.format(point.ticketsSold)}</td>
@@ -132,9 +132,9 @@ function SalesChart({ title, total, points, metric, period, formatValue }) {
   const labelEvery = Math.ceil(points.length / 5);
 
   return (
-    <figure className="min-w-0 rounded-2xl border border-[#262C3F] bg-[#131722] p-4">
+    <figure className="min-w-0 rounded-2xl border border-outline bg-panel p-4">
       <figcaption>
-        <h3 className="text-sm text-[#9AA3B8]">{title}</h3>
+        <h3 className="text-sm text-subtle">{title}</h3>
         <p className="mt-1 text-2xl font-bold">{total}</p>
       </figcaption>
       <svg
@@ -150,14 +150,14 @@ function SalesChart({ title, total, points, metric, period, formatValue }) {
               x2={width - 24}
               y1={y(tick * step)}
               y2={y(tick * step)}
-              stroke="#343C53"
+              stroke="var(--color-outline)"
             />
             <text
               x={left - 8}
               y={y(tick * step)}
               dy=".35em"
               textAnchor="end"
-              fill="#9AA3B8"
+              fill="var(--color-subtle)"
               fontSize="12"
             >
               {compact.format(tick * step)}
@@ -168,7 +168,7 @@ function SalesChart({ title, total, points, metric, period, formatValue }) {
           <polyline
             points={coordinates.map((point) => `${point.x},${point.y}`).join(' ')}
             fill="none"
-            stroke="#5ED6C0"
+            stroke="var(--color-chart-line)"
             strokeWidth="2.5"
             strokeLinejoin="round"
           />
@@ -189,7 +189,7 @@ function SalesChart({ title, total, points, metric, period, formatValue }) {
                 </title>
               </rect>
             ) : (
-              <circle cx={point.x} cy={point.y} r="3" fill="#5ED6C0">
+              <circle cx={point.x} cy={point.y} r="3" fill="var(--color-chart-line)">
                 <title>
                   {formatBucket(point.date, period)} · {formatValue(point[metric])}
                 </title>
@@ -198,7 +198,7 @@ function SalesChart({ title, total, points, metric, period, formatValue }) {
             {(index % labelEvery === 0 || index === coordinates.length - 1) &&
               (index === coordinates.length - 1 ||
                 coordinates.length - 1 - index >= labelEvery / 2) && (
-                <text x={point.x} y={bottom + 20} textAnchor="middle" fill="#9AA3B8" fontSize="11">
+                <text x={point.x} y={bottom + 20} textAnchor="middle" fill="var(--color-subtle)" fontSize="11">
                   {formatBucket(point.date, period)}
                 </text>
               )}

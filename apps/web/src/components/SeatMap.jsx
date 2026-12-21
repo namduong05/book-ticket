@@ -1,10 +1,10 @@
 import clsx from 'clsx';
 
 const STATUS_STYLES = {
-  AVAILABLE: 'border-[#262C3F] bg-[#1B2030] text-[#F3F4F8] hover:border-[#F5B301]',
-  VIP: 'border-[#F5B301]/60 bg-[#1B2030] text-[#F5B301] hover:border-[#F5B301]',
-  HELD: 'cursor-not-allowed border-[#262C3F] bg-[#262C3F]/50 text-[#9AA3B8] opacity-60',
-  SOLD: 'cursor-not-allowed border-[#262C3F] bg-[#0B0D12] text-[#9AA3B8]/50 line-through',
+  AVAILABLE: 'border-outline bg-raised text-ink hover:border-[#F5B301]',
+  VIP: 'border-[#F5B301]/60 bg-raised text-gold-ink hover:border-[#F5B301]',
+  HELD: 'cursor-not-allowed border-outline bg-outline/50 text-subtle opacity-60',
+  SOLD: 'cursor-not-allowed border-outline bg-canvas text-subtle/50 line-through',
   SELECTED: 'border-[#F5B301] bg-[#F5B301] text-[#1A1300] font-bold',
 };
 
@@ -54,13 +54,13 @@ export function SeatMap({ seats, selectedIds, onToggleSeat }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-4 text-xs text-[#9AA3B8]">
+      <div className="flex flex-wrap gap-4 text-xs text-subtle">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3.5 w-3.5 rounded border border-[#262C3F] bg-[#1B2030]" />
+          <span className="inline-block h-3.5 w-3.5 rounded border border-outline bg-raised" />
           Thường
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3.5 w-3.5 rounded border border-[#F5B301]/60 bg-[#1B2030]" />
+          <span className="inline-block h-3.5 w-3.5 rounded border border-[#F5B301]/60 bg-raised" />
           VIP
         </span>
         <span className="flex items-center gap-1.5">
@@ -68,26 +68,26 @@ export function SeatMap({ seats, selectedIds, onToggleSeat }) {
           Đang chọn
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3.5 w-3.5 rounded border border-[#262C3F] bg-[#262C3F]/50" />
+          <span className="inline-block h-3.5 w-3.5 rounded border border-outline bg-outline/50" />
           Đang giữ
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3.5 w-3.5 rounded border border-[#262C3F] bg-[#0B0D12]" />
+          <span className="inline-block h-3.5 w-3.5 rounded border border-outline bg-canvas" />
           Đã bán (X)
         </span>
       </div>
 
       <div
         data-seat-grid
-        className="overflow-x-auto rounded-[16px] border border-[#262C3F] bg-[#131722] p-4 sm:p-6"
+        className="overflow-x-auto rounded-[16px] border border-outline bg-panel p-4 sm:p-6"
       >
-        <div className="mx-auto mb-6 max-w-md rounded-t-full border-t-4 border-[#F5B301]/70 bg-[#1B2030] py-1.5 text-center text-xs font-semibold tracking-widest text-[#9AA3B8] uppercase">
+        <div className="mx-auto mb-6 max-w-md rounded-t-full border-t-4 border-[#F5B301]/70 bg-raised py-1.5 text-center text-xs font-semibold tracking-widest text-subtle uppercase">
           Màn hình
         </div>
         <div className="space-y-2">
           {Array.from(rowsMap.entries()).map(([row, rowSeats]) => (
             <div key={row} className="flex items-center justify-center gap-2">
-              <span className="w-5 shrink-0 text-center text-xs text-[#9AA3B8]">{row}</span>
+              <span className="w-5 shrink-0 text-center text-xs text-subtle">{row}</span>
               <div className="flex gap-1.5">
                 {rowSeats.map((seat) => {
                   const isSelected = selectedSet.has(seat.id);

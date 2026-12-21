@@ -21,10 +21,10 @@ export function MovieRow({
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-[#F3F4F8]">{title}</h2>
+        <h2 className="text-xl font-bold text-ink">{title}</h2>
         <div className="flex items-center gap-2">
           {viewAllTo && (
-            <Link to={viewAllTo} className="text-sm font-medium text-[#F5B301] hover:underline">
+            <Link to={viewAllTo} className="text-sm font-medium text-gold-ink hover:underline">
               Xem tất cả →
             </Link>
           )}
@@ -32,7 +32,7 @@ export function MovieRow({
             type="button"
             aria-label={`Cuộn trái ${title}`}
             onClick={() => scrollBy(-320)}
-            className="hidden rounded-full border border-[#262C3F] bg-[#131722] p-1.5 text-[#9AA3B8] hover:text-[#F3F4F8] sm:inline-flex"
+            className="hidden rounded-full border border-outline bg-panel p-1.5 text-subtle hover:text-ink sm:inline-flex"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -40,7 +40,7 @@ export function MovieRow({
             type="button"
             aria-label={`Cuộn phải ${title}`}
             onClick={() => scrollBy(320)}
-            className="hidden rounded-full border border-[#262C3F] bg-[#131722] p-1.5 text-[#9AA3B8] hover:text-[#F3F4F8] sm:inline-flex"
+            className="hidden rounded-full border border-outline bg-panel p-1.5 text-subtle hover:text-ink sm:inline-flex"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

@@ -11,6 +11,7 @@
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:seed:tmdb": "node --env-file=../../.env prisma/seed-tmdb.js",
     "db:seed": "node --env-file=../../.env prisma/seed.js"
   },
   "dependencies": {

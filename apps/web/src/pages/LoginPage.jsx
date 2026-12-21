@@ -30,11 +30,11 @@ export function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-[16px] border border-[#262C3F] bg-[#131722] p-6 shadow-xl">
-      <h1 className="mb-4 text-xl font-bold text-[#F3F4F8]">Đăng nhập</h1>
+    <div className="mx-auto max-w-md rounded-[16px] border border-outline bg-panel p-6 shadow-xl">
+      <h1 className="mb-4 text-xl font-bold text-ink">Đăng nhập</h1>
       {error && (
         <div
-          className="mb-4 rounded-[12px] border border-[#E5484D]/40 bg-[#E5484D]/10 p-3 text-sm text-[#E5484D]"
+          className="mb-4 rounded-[12px] border border-negative/40 bg-negative/10 p-3 text-sm text-negative"
           role="alert"
         >
           {error}
@@ -42,7 +42,7 @@ export function LoginPage() {
       )}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-sm font-medium text-[#9AA3B8]" htmlFor="email">
+          <label className="mb-1 block text-sm font-medium text-subtle" htmlFor="email">
             Email
           </label>
           <input
@@ -51,11 +51,11 @@ export function LoginPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2.5 text-sm text-[#F3F4F8] focus:border-[#F5B301] focus:outline-none"
+            className="w-full rounded-[12px] border border-outline bg-raised px-3 py-2.5 text-sm text-ink focus:border-[#F5B301] focus:outline-none"
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-[#9AA3B8]" htmlFor="password">
+          <label className="mb-1 block text-sm font-medium text-subtle" htmlFor="password">
             Mật khẩu
           </label>
           <PasswordInput
@@ -70,9 +70,9 @@ export function LoginPage() {
           {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
         </Button>
       </form>
-      <p className="mt-4 text-center text-sm text-[#9AA3B8]">
+      <p className="mt-4 text-center text-sm text-subtle">
         Chưa có tài khoản?{' '}
-        <Link to="/register" className="font-medium text-[#F5B301] hover:underline">
+        <Link to="/register" className="font-medium text-gold-ink hover:underline">
           Đăng ký ngay
         </Link>
       </p>

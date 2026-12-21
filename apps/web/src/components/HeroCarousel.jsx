@@ -57,7 +57,7 @@ export function HeroCarousel({ movies = [], isLoading = false, error = null, onR
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       onKeyDown={handleKeyDown}
-      className="relative overflow-hidden rounded-[20px] border border-[#262C3F] bg-[#131722] focus:outline-none focus-visible:outline-2 focus-visible:outline-[#F5B301]"
+      className="relative overflow-hidden rounded-[20px] border border-outline bg-panel focus:outline-none focus-visible:outline-2 focus-visible:outline-[#F5B301]"
     >
       <div className="relative aspect-[16/9] max-h-[440px] w-full">
         <img
@@ -65,16 +65,16 @@ export function HeroCarousel({ movies = [], isLoading = false, error = null, onR
           alt={current.title}
           className="h-full w-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D12] via-[#0B0D12]/60 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/60 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-6 sm:p-10">
           <div className="mb-2 flex items-center gap-2">
             <Badge tone={current.ageRating} />
-            <span className="text-xs text-[#9AA3B8]">{current.durationMin} phút</span>
+            <span className="text-xs text-subtle">{current.durationMin} phút</span>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#F3F4F8] sm:text-4xl">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-4xl">
             {current.title}
           </h1>
-          <p className="mt-2 line-clamp-2 max-w-xl text-sm text-[#9AA3B8]">{current.synopsis}</p>
+          <p className="mt-2 line-clamp-2 max-w-xl text-sm text-subtle">{current.synopsis}</p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Link to={`/movies/${current.slug}`}>
               <Button>
@@ -100,7 +100,7 @@ export function HeroCarousel({ movies = [], isLoading = false, error = null, onR
             type="button"
             aria-label="Slide trước"
             onClick={prev}
-            className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full bg-[#0B0D12]/70 p-2 text-[#F3F4F8] hover:bg-[#0B0D12]"
+            className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full bg-canvas/70 p-2 text-ink hover:bg-canvas"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -108,7 +108,7 @@ export function HeroCarousel({ movies = [], isLoading = false, error = null, onR
             type="button"
             aria-label="Slide tiếp theo"
             onClick={next}
-            className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full bg-[#0B0D12]/70 p-2 text-[#F3F4F8] hover:bg-[#0B0D12]"
+            className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full bg-canvas/70 p-2 text-ink hover:bg-canvas"
           >
             <ChevronRight className="h-5 w-5" />
           </button>
@@ -121,7 +121,7 @@ export function HeroCarousel({ movies = [], isLoading = false, error = null, onR
                 aria-current={idx === index % count ? 'true' : undefined}
                 onClick={() => setIndex(idx)}
                 className={`h-2 rounded-full transition-all ${
-                  idx === index % count ? 'w-6 bg-[#F5B301]' : 'w-2 bg-[#9AA3B8]/50'
+                  idx === index % count ? 'w-6 bg-[#F5B301]' : 'w-2 bg-subtle/50'
                 }`}
               />
             ))}

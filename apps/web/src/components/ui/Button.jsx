@@ -12,9 +12,9 @@ export function Button({
 }) {
   const variants = {
     primary: 'bg-[#F5B301] text-[#1A1300] hover:bg-[#ffc11a] font-semibold',
-    secondary: 'bg-[#1B2030] text-[#F3F4F8] border border-[#262C3F] hover:border-[#F5B301]/60',
-    ghost: 'bg-transparent text-[#9AA3B8] hover:text-[#F3F4F8] hover:bg-[#1B2030]',
-    danger: 'bg-[#E5484D] text-white hover:bg-[#f0565b]',
+    secondary: 'bg-raised text-ink border border-outline hover:border-[#F5B301]/60',
+    ghost: 'bg-transparent text-subtle hover:text-ink hover:bg-raised',
+    danger: 'bg-negative text-white hover:bg-[#f0565b]',
   };
   const sizes = {
     sm: 'min-h-[36px] px-3 py-1.5 text-xs rounded-[10px]',

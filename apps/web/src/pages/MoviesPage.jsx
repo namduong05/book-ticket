@@ -100,7 +100,7 @@ export function MoviesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <h1 className="text-2xl font-bold text-[#F3F4F8]">Danh sách phim</h1>
+        <h1 className="text-2xl font-bold text-ink">Danh sách phim</h1>
         <Tabs
           value={status}
           onChange={(val) => updateParam('status', val)}
@@ -111,22 +111,22 @@ export function MoviesPage() {
         />
       </div>
 
-      <div className="flex flex-col gap-3 rounded-[16px] border border-[#262C3F] bg-[#131722] p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-[16px] border border-outline bg-panel p-4 sm:flex-row sm:items-center sm:justify-between">
         <form
           onSubmit={(e) => {
             e.preventDefault();
             updateParam('q', qInput.trim());
           }}
-          className="flex flex-1 items-center gap-2 rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2"
+          className="flex flex-1 items-center gap-2 rounded-[12px] border border-outline bg-raised px-3 py-2"
         >
-          <Search className="h-4 w-4 text-[#9AA3B8]" aria-hidden="true" />
+          <Search className="h-4 w-4 text-subtle" aria-hidden="true" />
           <input
             type="search"
             value={qInput}
             onChange={(e) => setQInput(e.target.value)}
             placeholder="Tìm phim (có thể gõ không dấu)..."
             aria-label="Tìm kiếm phim"
-            className="min-w-0 w-full bg-transparent [&::-webkit-search-cancel-button]:appearance-none text-sm text-[#F3F4F8] placeholder-[#9AA3B8] focus:outline-none"
+            className="min-w-0 w-full bg-transparent [&::-webkit-search-cancel-button]:appearance-none text-sm text-ink placeholder-subtle focus:outline-none"
           />
           {(qInput || q) && (
             <ClearSearchButton
@@ -139,13 +139,13 @@ export function MoviesPage() {
           )}
         </form>
 
-        <label className="flex items-center gap-2 text-sm text-[#9AA3B8]">
+        <label className="flex items-center gap-2 text-sm text-subtle">
           <span>Sắp xếp:</span>
           <select
             aria-label="Sắp xếp"
             value={sort}
             onChange={(e) => updateParam('sort', e.target.value)}
-            className="rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8] focus:outline-none"
+            className="rounded-[12px] border border-outline bg-raised px-3 py-2 text-sm text-ink focus:outline-none"
           >
             <option value="newest">Mới nhất</option>
             <option value="popular">Phổ biến</option>

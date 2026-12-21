@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button, Modal } from '../../components/ui/index.js';
 import { apiFetch } from '../../lib/api.js';
 
-const inputStyle = 'mt-1 block w-full rounded-lg bg-[#1B2030] p-2';
+const inputStyle = 'mt-1 block w-full rounded-lg bg-raised p-2';
 
 export function AdminMovieEditor({ movie, onSaved }) {
   const [draft, setDraft] = useState(null);
@@ -146,7 +146,7 @@ export function AdminReviews({ userId }) {
       {reviews.length === 0 && <p>Chưa có đánh giá.</p>}
       {changeVisibility.isError && <p role="alert">{changeVisibility.error.message}</p>}
       {reviews.map((review) => (
-        <article key={review.id} className="space-y-2 rounded-xl border border-[#262C3F] p-4">
+        <article key={review.id} className="space-y-2 rounded-xl border border-outline p-4">
           <h2 className="font-semibold">
             {review.movie.title} · {review.rating}/5
           </h2>

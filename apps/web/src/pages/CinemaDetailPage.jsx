@@ -78,22 +78,22 @@ export function CinemaDetailPage() {
 
   return (
     <div className="space-y-8">
-      <section className="overflow-hidden rounded-[20px] border border-[#262C3F] bg-[#131722]">
-        <div className="aspect-[16/9] max-h-[320px] w-full bg-[#1B2030]">
+      <section className="overflow-hidden rounded-[20px] border border-outline bg-panel">
+        <div className="aspect-[16/9] max-h-[320px] w-full bg-raised">
           <img src={cinema.imageUrl} alt={cinema.name} className="h-full w-full object-cover" />
         </div>
         <div className="space-y-4 p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-extrabold text-[#F3F4F8]">{cinema.name}</h1>
-              <p className="mt-1 text-sm text-[#9AA3B8]">{cinema.description}</p>
+              <h1 className="text-2xl font-extrabold text-ink">{cinema.name}</h1>
+              <p className="mt-1 text-sm text-subtle">{cinema.description}</p>
             </div>
             {mapsUrl && (
               <a
                 href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3.5 py-2 text-xs font-semibold text-[#F5B301] hover:border-[#F5B301]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-outline bg-raised px-3.5 py-2 text-xs font-semibold text-gold-ink hover:border-[#F5B301]"
               >
                 <MapPin className="h-4 w-4" aria-hidden="true" />
                 Mở Google Maps
@@ -102,17 +102,17 @@ export function CinemaDetailPage() {
             )}
           </div>
 
-          <div className="grid gap-3 text-sm text-[#9AA3B8] sm:grid-cols-3">
+          <div className="grid gap-3 text-sm text-subtle sm:grid-cols-3">
             <p className="flex items-start gap-2">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#F5B301]" aria-hidden="true" />
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold-ink" aria-hidden="true" />
               <span>{cinema.address}</span>
             </p>
             <p className="flex items-center gap-2">
-              <Clock className="h-4 w-4 shrink-0 text-[#F5B301]" aria-hidden="true" />
+              <Clock className="h-4 w-4 shrink-0 text-gold-ink" aria-hidden="true" />
               <span>Giờ mở cửa: {cinema.openingHours}</span>
             </p>
             <p className="flex items-center gap-2">
-              <Phone className="h-4 w-4 shrink-0 text-[#F5B301]" aria-hidden="true" />
+              <Phone className="h-4 w-4 shrink-0 text-gold-ink" aria-hidden="true" />
               <span>{cinema.phone}</span>
             </p>
           </div>
@@ -128,24 +128,24 @@ export function CinemaDetailPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-bold text-[#F3F4F8]">Phòng chiếu</h2>
-        <div className="overflow-x-auto rounded-[16px] border border-[#262C3F] bg-[#131722]">
+        <h2 className="text-xl font-bold text-ink">Phòng chiếu</h2>
+        <div className="overflow-x-auto rounded-[16px] border border-outline bg-panel">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-[#262C3F] text-xs uppercase text-[#9AA3B8]">
+            <thead className="border-b border-outline text-xs uppercase text-subtle">
               <tr>
                 <th className="px-4 py-3">Phòng</th>
                 <th className="px-4 py-3">Định dạng</th>
                 <th className="px-4 py-3">Số ghế</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#262C3F]">
+            <tbody className="divide-y divide-outline">
               {(cinema.halls || []).map((h) => (
                 <tr key={h.id}>
-                  <td className="px-4 py-3 font-medium text-[#F3F4F8]">{h.name}</td>
+                  <td className="px-4 py-3 font-medium text-ink">{h.name}</td>
                   <td className="px-4 py-3">
                     <Badge tone={h.format} />
                   </td>
-                  <td className="px-4 py-3 text-[#9AA3B8]">{h.seatCount} ghế</td>
+                  <td className="px-4 py-3 text-subtle">{h.seatCount} ghế</td>
                 </tr>
               ))}
             </tbody>
@@ -154,7 +154,7 @@ export function CinemaDetailPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-[#F3F4F8]">Lịch chiếu theo phim</h2>
+        <h2 className="text-xl font-bold text-ink">Lịch chiếu theo phim</h2>
         <div className="flex gap-2 overflow-x-auto pb-1">
           {days.map((d) => (
             <Chip
@@ -174,7 +174,7 @@ export function CinemaDetailPage() {
             {movies.map(({ movie, showtimes }) => (
               <div
                 key={movie.id}
-                className="flex flex-col gap-4 rounded-[16px] border border-[#262C3F] bg-[#131722] p-4 sm:flex-row"
+                className="flex flex-col gap-4 rounded-[16px] border border-outline bg-panel p-4 sm:flex-row"
               >
                 <Link to={`/movies/${movie.slug}`} className="shrink-0">
                   <img
@@ -188,30 +188,30 @@ export function CinemaDetailPage() {
                   <div className="flex items-center gap-2">
                     <Link
                       to={`/movies/${movie.slug}`}
-                      className="text-base font-bold text-[#F3F4F8] hover:text-[#F5B301]"
+                      className="text-base font-bold text-ink hover:text-gold-ink"
                     >
                       {movie.title}
                     </Link>
                     <Badge tone={movie.ageRating} />
                   </div>
-                  <p className="text-xs text-[#9AA3B8]">{movie.durationMin} phút</p>
+                  <p className="text-xs text-subtle">{movie.durationMin} phút</p>
                   <div className="flex flex-wrap gap-2 pt-1">
                     {showtimes.map((st) =>
                       st.bookable ? (
                         <Link
                           key={st.showtimeId}
                           to={`/showtimes/${st.showtimeId}`}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-[#262C3F] bg-[#1B2030] px-3 py-1.5 text-xs font-semibold text-[#F3F4F8] hover:border-[#F5B301]"
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-outline bg-raised px-3 py-1.5 text-xs font-semibold text-ink hover:border-[#F5B301]"
                         >
                           <span>{formatTimeVN(st.startsAt)}</span>
-                          <span className="text-[#9AA3B8]">· {st.hall.name}</span>
+                          <span className="text-subtle">· {st.hall.name}</span>
                         </Link>
                       ) : (
                         <button
                           key={st.showtimeId}
                           type="button"
                           disabled
-                          className="min-h-[40px] cursor-not-allowed rounded-[10px] border border-[#262C3F] bg-[#131722] px-3 py-1.5 text-xs text-[#9AA3B8] opacity-50"
+                          className="min-h-[40px] cursor-not-allowed rounded-[10px] border border-outline bg-panel px-3 py-1.5 text-xs text-subtle opacity-50"
                         >
                           {formatTimeVN(st.startsAt)}
                         </button>

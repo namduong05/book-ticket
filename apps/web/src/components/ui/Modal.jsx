@@ -69,7 +69,7 @@ export function Modal({ open, onClose, title, children }) {
         aria-label={title}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-[16px] border border-[#262C3F] bg-[#131722] p-6 text-[#F3F4F8] shadow-2xl focus:outline-none"
+        className="w-full max-w-lg rounded-[16px] border border-outline bg-panel p-6 text-ink shadow-2xl focus:outline-none"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold">{title}</h2>
@@ -77,7 +77,7 @@ export function Modal({ open, onClose, title, children }) {
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="rounded-lg p-1.5 text-[#9AA3B8] hover:bg-[#1B2030] hover:text-[#F3F4F8]"
+            className="rounded-lg p-1.5 text-subtle hover:bg-raised hover:text-ink"
           >
             <X className="h-5 w-5" />
           </button>

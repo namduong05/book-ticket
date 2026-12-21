@@ -1,3 +1,4 @@
+import { ThemeToggle } from './ThemeToggle.jsx';
 import { useQueryClient } from '@tanstack/react-query';
 import { Film } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -22,25 +23,25 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#262C3F] bg-[#0B0D12]/90 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-outline bg-canvas/90 backdrop-blur">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-4">
-          <Link to="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-[#F3F4F8]">
-            <Film className="h-5 w-5 text-[#F5B301]" aria-hidden="true" />
+          <Link to="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-ink">
+            <Film className="h-5 w-5 text-gold-ink" aria-hidden="true" />
             <span>
-              <span className="text-[#F5B301]">Book</span>Tickets
+              <span className="text-gold-ink">Book</span>Tickets
             </span>
           </Link>
           <CitySelect />
           <nav aria-label="Điều hướng chính" className="hidden items-center gap-4 text-sm md:flex">
-            <Link to="/movies" className="text-[#9AA3B8] hover:text-[#F3F4F8]">
+            <Link to="/movies" className="text-subtle hover:text-ink">
               Phim
             </Link>
-            <Link to="/cinemas" className="text-[#9AA3B8] hover:text-[#F3F4F8]">
+            <Link to="/cinemas" className="text-subtle hover:text-ink">
               Rạp
             </Link>
             {user && (
-              <Link to="/tickets" className="text-[#9AA3B8] hover:text-[#F3F4F8]">
+              <Link to="/tickets" className="text-subtle hover:text-ink">
                 Vé của tôi
               </Link>
             )}
@@ -49,17 +50,18 @@ export function Navbar() {
         </div>
 
         <div className="flex flex-1 items-center justify-end gap-3">
+          <ThemeToggle />
           <div className="hidden sm:block sm:w-56">
             <SearchBox />
           </div>
           {user ? (
             <div className="flex items-center gap-2">
-              <Link to="/tickets" aria-label="Vé của tôi" className="flex items-center gap-2 text-sm text-[#F3F4F8] md:hidden">
+              <Link to="/tickets" aria-label="Vé của tôi" className="flex items-center gap-2 text-sm text-ink md:hidden">
                 <Avatar name={user.name} />
               </Link>
               <div className="hidden items-center gap-2 md:flex">
                 <Avatar name={user.name} />
-                <span className="text-sm text-[#9AA3B8]">{user.name}</span>
+                <span className="text-sm text-subtle">{user.name}</span>
               </div>
               <Button variant="secondary" size="sm" onClick={handleLogout}>
                 Đăng xuất
@@ -69,7 +71,7 @@ export function Navbar() {
             <div className="flex items-center gap-2">
               <Link
                 to="/login"
-                className="rounded-[10px] px-3 py-1.5 text-sm font-medium text-[#9AA3B8] hover:text-[#F3F4F8]"
+                className="rounded-[10px] px-3 py-1.5 text-sm font-medium text-subtle hover:text-ink"
               >
                 Đăng nhập
               </Link>

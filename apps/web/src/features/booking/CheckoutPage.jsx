@@ -97,7 +97,7 @@ export function CheckoutPage() {
     const finalBooking = paidBooking || booking;
     return (
       <div className="mx-auto max-w-2xl space-y-6">
-        <h1 className="text-2xl font-bold text-[#30A46C]">Đặt vé thành công!</h1>
+        <h1 className="text-2xl font-bold text-positive">Đặt vé thành công!</h1>
         <TicketCard booking={finalBooking} />
         <div className="flex gap-3">
           <Link to="/tickets">
@@ -114,16 +114,16 @@ export function CheckoutPage() {
   const canPay = booking.status === 'PENDING' && !isExpired && !payMutation.isPending;
 
   return (
-    <div className="mx-auto max-w-lg space-y-5 rounded-[20px] border border-[#262C3F] bg-[#131722] p-6 shadow-xl">
+    <div className="mx-auto max-w-lg space-y-5 rounded-[20px] border border-outline bg-panel p-6 shadow-xl">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-[#F3F4F8]">Thanh toán đơn vé</h1>
+        <h1 className="text-xl font-bold text-ink">Thanh toán đơn vé</h1>
         {booking.status === 'PENDING' && (
           <span
             aria-live={remainingSeconds <= 60 ? 'assertive' : 'off'}
             className={`rounded-full px-3 py-1 text-xs font-semibold ${
               isExpired
-                ? 'bg-[#E5484D]/20 text-[#FF8590]'
-                : 'bg-[#F5B301]/20 text-[#F5B301]'
+                ? 'bg-negative/20 text-negative-strong'
+                : 'bg-[#F5B301]/20 text-gold-ink'
             }`}
           >
             {isExpired ? 'Hết hạn' : `Còn ${formatTimer(remainingSeconds)}`}
@@ -131,21 +131,21 @@ export function CheckoutPage() {
         )}
       </div>
 
-      <div className="space-y-2 border-y border-[#262C3F] py-4 text-sm">
-        <p className="font-semibold text-[#F3F4F8]">
+      <div className="space-y-2 border-y border-outline py-4 text-sm">
+        <p className="font-semibold text-ink">
           {booking.showtime?.movie?.title || booking.event?.name || 'Suất chiếu'}
         </p>
-        <p className="text-[#9AA3B8]">
+        <p className="text-subtle">
           Ghế: {(booking.seats || []).map((s) => s.label).join(', ')}
         </p>
-        <p className="text-lg font-extrabold text-[#F5B301]">
+        <p className="text-lg font-extrabold text-gold-ink">
           {booking.totalAmount.toLocaleString('vi-VN')} ₫
         </p>
       </div>
 
       {errorMsg && (
         <div
-          className="rounded-[12px] border border-[#E5484D]/40 bg-[#E5484D]/10 p-3 text-sm text-[#E5484D]"
+          className="rounded-[12px] border border-negative/40 bg-negative/10 p-3 text-sm text-negative"
           role="alert"
         >
           {errorMsg}

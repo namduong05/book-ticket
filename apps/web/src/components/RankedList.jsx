@@ -10,7 +10,7 @@ export function RankedList({
 }) {
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-bold text-[#F3F4F8]">{title}</h2>
+      <h2 className="text-xl font-bold text-ink">{title}</h2>
       {isLoading ? (
         <div className="flex gap-4 overflow-hidden">
           {Array.from({ length: 5 }, (_, idx) => (
@@ -29,7 +29,7 @@ export function RankedList({
             <li key={movie.id} className="flex shrink-0 snap-start items-end gap-2">
               <span
                 aria-label={`Hạng ${idx + 1}`}
-                className="text-6xl leading-none font-extrabold text-[#F5B301]/35 select-none"
+                className="text-6xl leading-none font-extrabold text-gold-ink/35 select-none"
               >
                 {idx + 1}
               </span>

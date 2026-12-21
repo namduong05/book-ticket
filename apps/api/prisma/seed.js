@@ -592,6 +592,15 @@ export async function seed(prisma, { refreshShowtimes = false } = {}) {
   }
 }
 
+export function legacyMovieSeed() {
+  return {
+    movieSlugs: buildMovies().map(({ slug }) => slug),
+    demoEmails: DEMO_USERS.filter(({ role }) => role === 'USER').map(({ email }) => email),
+    reviewComments: REVIEW_COMMENTS,
+    cinemaSlugs: CINEMAS.map(({ slug }) => slug),
+  };
+}
+
 const isDirectRun =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 

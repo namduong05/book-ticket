@@ -4,7 +4,7 @@ import { ClearSearchButton } from '../../components/ClearSearchButton.jsx';
 import { Button } from '../../components/ui/index.js';
 import { apiFetch } from '../../lib/api.js';
 
-const inputClass = 'mt-1 block w-full rounded-xl border border-[#262C3F] bg-[#1B2030] px-3 py-2';
+const inputClass = 'mt-1 block w-full rounded-xl border border-outline bg-raised px-3 py-2';
 const ageRatings = ['P', 'K', 'T13', 'T16', 'T18'];
 
 export function TmdbMovieForm({ onSaved }) {
@@ -49,7 +49,7 @@ export function TmdbMovieForm({ onSaved }) {
   const movie = details.data?.movie;
 
   return (
-    <div className="space-y-4 rounded-2xl border border-[#262C3F] bg-[#131722] p-5">
+    <div className="space-y-4 rounded-2xl border border-outline bg-panel p-5">
       <h2 className="text-lg font-semibold">Nhập phim từ TMDB</h2>
       <div className="relative">
         <label className="block text-sm">
@@ -91,13 +91,13 @@ export function TmdbMovieForm({ onSaved }) {
           {results.length > 0 && (
             <ul
               aria-label="Phim tìm thấy trên TMDB"
-              className="max-h-80 divide-y divide-[#262C3F] overflow-auto"
+              className="max-h-80 divide-y divide-outline overflow-auto"
             >
               {results.map((result) => (
                 <li key={result.tmdbId}>
                   <button
                     type="button"
-                    className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-[#1B2030] focus-visible:outline-2 focus-visible:outline-[#F5B301]"
+                    className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-[#F5B301]"
                     onClick={() => {
                       setSelected(result);
                       save.reset();
@@ -112,7 +112,7 @@ export function TmdbMovieForm({ onSaved }) {
                     )}
                     <span>
                       <span className="block font-semibold">{result.title}</span>
-                      <span className="text-sm text-[#9AA3B8]">
+                      <span className="text-sm text-subtle">
                         {[
                           result.originalTitle !== result.title && result.originalTitle,
                           result.releaseDate?.slice(0, 4),
@@ -139,7 +139,7 @@ export function TmdbMovieForm({ onSaved }) {
       )}
       {selected && movie && <MovieDraft key={movie.tmdbId} movie={movie} save={save} />}
       {save.isSuccess && (
-        <p role="status" className="text-[#30A46C]">
+        <p role="status" className="text-positive">
           Đã lưu phim “{save.data.movie.title}”.
         </p>
       )}
@@ -256,7 +256,7 @@ function MovieDraft({ movie, save }) {
               ))}
             </select>
           </label>
-          <p id="tmdb-rating-source" className="text-sm text-[#9AA3B8]">
+          <p id="tmdb-rating-source" className="text-sm text-subtle">
             {suggestion?.ageRating
               ? `Gợi ý ${suggestion.ageRating} từ nhãn ${suggestion.certification} (${suggestion.country === 'VN' ? 'VN' : 'quy đổi từ US'}).`
               : suggestion
@@ -265,7 +265,7 @@ function MovieDraft({ movie, save }) {
             Đối chiếu với quyết định duyệt phim thực tế tại Việt Nam trước khi lưu.
           </p>
           {save.isError && (
-            <p role="alert" className="text-[#E5484D]">
+            <p role="alert" className="text-negative">
               {save.error.message}
             </p>
           )}

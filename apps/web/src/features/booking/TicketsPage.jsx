@@ -34,7 +34,7 @@ export function TicketsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <h1 className="text-2xl font-bold text-[#F3F4F8]">Vé của tôi</h1>
+        <h1 className="text-2xl font-bold text-ink">Vé của tôi</h1>
         <Tabs
           value={scope}
           onChange={setScope}
@@ -75,7 +75,7 @@ export function TicketsPage() {
             return (
               <div
                 key={b.id}
-                className="flex flex-col justify-between gap-4 rounded-[16px] border border-[#262C3F] bg-[#131722] p-4 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-4 rounded-[16px] border border-outline bg-panel p-4 sm:flex-row sm:items-center"
               >
                 <div className="flex gap-4">
                   {movie.posterUrl && (
@@ -88,16 +88,16 @@ export function TicketsPage() {
                   )}
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-[#F3F4F8]">{movie.title || 'Đơn đặt vé'}</span>
+                      <span className="font-bold text-ink">{movie.title || 'Đơn đặt vé'}</span>
                       <Badge>{STATUS_LABEL[b.status] || b.status}</Badge>
                     </div>
-                    <p className="text-xs text-[#9AA3B8]">
+                    <p className="text-xs text-subtle">
                       {cinema.name} {hall.name ? `· ${hall.name}` : ''}
                       {b.showtime?.startsAt ? ` · ${formatDateTimeVN(b.showtime.startsAt)}` : ''}
                     </p>
-                    <p className="text-sm text-[#9AA3B8]">
+                    <p className="text-sm text-subtle">
                       Ghế: {(b.seats || []).map((s) => s.label).join(', ')} ·{' '}
-                      <span className="font-semibold text-[#F5B301]">
+                      <span className="font-semibold text-gold-ink">
                         {b.totalAmount.toLocaleString('vi-VN')} ₫
                       </span>
                     </p>

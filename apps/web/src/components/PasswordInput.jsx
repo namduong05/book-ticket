@@ -12,7 +12,7 @@ export function PasswordInput({ id, ...props }) {
         {...props}
         id={id}
         type={visible ? 'text' : 'password'}
-        className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2.5 pr-12 text-sm text-[#F3F4F8] focus:border-[#F5B301] focus:outline-none"
+        className="w-full rounded-[12px] border border-outline bg-raised px-3 py-2.5 pr-12 text-sm text-ink focus:border-[#F5B301] focus:outline-none"
       />
       <button
         type="button"
@@ -20,7 +20,7 @@ export function PasswordInput({ id, ...props }) {
         aria-controls={id}
         title={label}
         onClick={() => setVisible((current) => !current)}
-        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-[12px] text-[#9AA3B8] hover:text-[#F3F4F8] focus-visible:outline-2 focus-visible:outline-[#F5B301]"
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-[12px] text-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-[#F5B301]"
       >
         <Icon size={18} aria-hidden="true" />
       </button>

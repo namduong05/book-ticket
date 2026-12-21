@@ -26,7 +26,7 @@ export function UiShowcasePage() {
       <h1 className="text-2xl font-bold">UI Design System (/__ui)</h1>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#9AA3B8]">Buttons</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-subtle">Buttons</h2>
         <div className="flex flex-wrap gap-3">
           <Button variant="primary">Primary</Button>
           <Button variant="secondary">Secondary</Button>
@@ -37,7 +37,7 @@ export function UiShowcasePage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#9AA3B8]">Badges & Chips</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-subtle">Badges & Chips</h2>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="P" />
           <Badge tone="K" />
@@ -54,7 +54,7 @@ export function UiShowcasePage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#9AA3B8]">Tabs, Rating & Modal</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-subtle">Tabs, Rating & Modal</h2>
         <Tabs
           value={tab}
           onChange={setTab}
@@ -76,7 +76,7 @@ export function UiShowcasePage() {
           </Button>
         </div>
         <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Hộp thoại mẫu">
-          <p className="text-sm text-[#9AA3B8]">Nhấn Esc hoặc nút đóng để thoát và trả focus.</p>
+          <p className="text-sm text-subtle">Nhấn Esc hoặc nút đóng để thoát và trả focus.</p>
         </Modal>
         <Toast message={toast} tone="success" onClose={() => setToast('')} />
       </section>

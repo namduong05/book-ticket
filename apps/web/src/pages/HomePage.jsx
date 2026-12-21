@@ -79,8 +79,8 @@ export function HomePage() {
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-[#F3F4F8]">Rạp của chúng tôi</h2>
-          <Link to="/cinemas" className="text-sm font-medium text-[#F5B301] hover:underline">
+          <h2 className="text-xl font-bold text-ink">Rạp của chúng tôi</h2>
+          <Link to="/cinemas" className="text-sm font-medium text-gold-ink hover:underline">
             Xem tất cả →
           </Link>
         </div>
@@ -107,7 +107,7 @@ export function HomePage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-[#F3F4F8]">Khách nói gì</h2>
+        <h2 className="text-xl font-bold text-ink">Khách nói gì</h2>
         {reviewsQuery.isLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }, (_, i) => (

@@ -64,4 +64,6 @@ Dữ liệu mẫu dùng phim và rạp hư cấu. Tài nguyên mẫu nằm ở `
 
 ### Nhập phim từ TMDB
 
+Dùng `npm run db:seed:tmdb` để nhập 50 phim TMDB vào cơ sở dữ liệu phát triển sau khi đã có rạp và phòng chiếu mẫu. Lệnh xóa phim, vé và đánh giá mẫu đã nhận diện, giữ lịch sử giao dịch khác và tạo suất chiếu mẫu cho phim mới. Nhãn độ tuổi là gợi ý từ chứng nhận VN hoặc quy đổi từ US.
+
 Thêm API Read Access Token của TMDB vào biến TMDB_READ_ACCESS_TOKEN trong .env. Chạy npm run db:generate và npm run db:migrate khi phát triển cục bộ, sau đó khởi động lại API. Vào /admin, mở mục Phim, tìm tên phim trên TMDB và chọn đúng kết quả. Kiểm tra thông tin và phân loại độ tuổi đã điền sẵn, chỉnh sửa rồi bấm **Lưu**. Nhập lại cùng mã sẽ cập nhật bản ghi hiện có. Trailer YouTube sẽ hiển thị trên trang phim khi TMDB có dữ liệu.

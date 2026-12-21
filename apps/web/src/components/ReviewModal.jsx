@@ -49,16 +49,16 @@ export function ReviewModal({ open, onClose, movieSlug, onSuccess }) {
     <Modal open={open} onClose={onClose} title="Viết đánh giá phim">
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="rounded-[12px] border border-[#E5484D]/40 bg-[#E5484D]/10 p-3 text-sm text-[#E5484D]" role="alert">
+          <div className="rounded-[12px] border border-negative/40 bg-negative/10 p-3 text-sm text-negative" role="alert">
             {error}
           </div>
         )}
         <div>
-          <span className="mb-1.5 block text-sm font-medium text-[#9AA3B8]">Chấm điểm</span>
+          <span className="mb-1.5 block text-sm font-medium text-subtle">Chấm điểm</span>
           <RatingStars value={rating} onChange={setRating} size="lg" />
         </div>
         <div>
-          <label htmlFor="review-title" className="mb-1 block text-sm font-medium text-[#9AA3B8]">
+          <label htmlFor="review-title" className="mb-1 block text-sm font-medium text-subtle">
             Tiêu đề (tuỳ chọn)
           </label>
           <input
@@ -67,11 +67,11 @@ export function ReviewModal({ open, onClose, movieSlug, onSuccess }) {
             maxLength={100}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8] focus:border-[#F5B301] focus:outline-none"
+            className="w-full rounded-[12px] border border-outline bg-raised px-3 py-2 text-sm text-ink focus:border-[#F5B301] focus:outline-none"
           />
         </div>
         <div>
-          <label htmlFor="review-content" className="mb-1 block text-sm font-medium text-[#9AA3B8]">
+          <label htmlFor="review-content" className="mb-1 block text-sm font-medium text-subtle">
             Nội dung (10–2000 ký tự)
           </label>
           <textarea
@@ -82,7 +82,7 @@ export function ReviewModal({ open, onClose, movieSlug, onSuccess }) {
             maxLength={2000}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8] focus:border-[#F5B301] focus:outline-none"
+            className="w-full rounded-[12px] border border-outline bg-raised px-3 py-2 text-sm text-ink focus:border-[#F5B301] focus:outline-none"
           />
         </div>
         <div className="flex justify-end gap-2">

@@ -1,3 +1,4 @@
+import { ThemeToggle } from '../components/ThemeToggle.jsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Film, LayoutDashboard } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -113,10 +114,10 @@ export function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0D12] text-[#F3F4F8] lg:grid lg:grid-cols-[230px_1fr]">
-      <aside className="border-b border-[#262C3F] bg-[#131722] p-5 lg:border-r lg:border-b-0">
+    <div className="min-h-screen bg-canvas text-ink lg:grid lg:grid-cols-[230px_1fr]">
+      <aside className="border-b border-outline bg-panel p-5 lg:border-r lg:border-b-0">
         <Link to="/" className="text-xl font-bold">
-          Book<span className="text-[#F5B301]">Tickets</span>
+          Book<span className="text-gold-ink">Tickets</span>
         </Link>
         <nav aria-label="Quản trị" className="mt-6 flex flex-wrap gap-2 lg:flex-col">
           {sections.map(({ id, label, icon: Icon }) => (
@@ -136,14 +137,17 @@ export function AdminPage() {
       <main className="min-w-0 space-y-6 p-5 sm:p-8">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm text-[#9AA3B8]">Quản trị rạp phim</p>
+            <p className="text-sm text-subtle">Quản trị rạp phim</p>
             <h1 className="text-3xl font-bold">
               {sections.find(({ id }) => id === section).label}
             </h1>
           </div>
-          <Button variant="secondary" onClick={handleLogout}>
-            Đăng xuất
-          </Button>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <Button variant="secondary" onClick={handleLogout}>
+              Đăng xuất
+            </Button>
+          </div>
         </header>
         {dashboard.isPending && <p role="status">Đang tải dữ liệu quản trị…</p>}
         {dashboard.isError && (
@@ -162,9 +166,9 @@ export function AdminPage() {
               ['Suất chiếu sắp tới', formatNumber.format(stats.upcomingCount)],
               ['Phim trong danh mục', formatNumber.format(stats.movieCount)],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-2xl border border-[#262C3F] bg-[#131722] p-5">
-                <dt className="text-sm text-[#9AA3B8]">{label}</dt>
-                <dd className="mt-3 text-2xl font-bold text-[#F5B301]">{value}</dd>
+              <div key={label} className="rounded-2xl border border-outline bg-panel p-5">
+                <dt className="text-sm text-subtle">{label}</dt>
+                <dd className="mt-3 text-2xl font-bold text-gold-ink">{value}</dd>
               </div>
             ))}
           </dl>
@@ -182,18 +186,18 @@ export function AdminPage() {
           />
 
           {dashboard.data && (
-            <div className="rounded-2xl border border-[#262C3F] bg-[#131722] p-5">
+            <div className="rounded-2xl border border-outline bg-panel p-5">
               <h2 className="mb-3 text-lg font-semibold">Danh mục phim</h2>
               {movies.length === 0 ? (
                 <p>Chưa có phim.</p>
               ) : (
-                <ul className="max-h-[32rem] divide-y divide-[#262C3F] overflow-auto">
+                <ul className="max-h-[32rem] divide-y divide-outline overflow-auto">
                   {movies.map((movie) => (
                     <li key={movie.id} className="flex flex-wrap justify-between gap-3 py-3">
                       <Link to={`/movies/${movie.slug}`} className="hover:underline">
                         {movie.title}
                       </Link>
-                      <span className="text-sm text-[#9AA3B8]">{movie.ageRating}</span>
+                      <span className="text-sm text-subtle">{movie.ageRating}</span>
                       <AdminMovieEditor movie={movie} onSaved={refreshDashboard} />
                     </li>
                   ))}
@@ -206,24 +210,24 @@ export function AdminPage() {
         <section hidden={section !== 'showtimes'} className="space-y-5">
           <form
             onSubmit={handleCreateShowtime}
-            className="space-y-4 rounded-[16px] border border-[#262C3F] bg-[#131722] p-5"
+            className="space-y-4 rounded-[16px] border border-outline bg-panel p-5"
           >
-            <h2 className="text-lg font-semibold text-[#F3F4F8]">Tạo suất chiếu</h2>
+            <h2 className="text-lg font-semibold text-ink">Tạo suất chiếu</h2>
             {message && (
-              <div className="rounded-[12px] border border-[#30A46C]/40 bg-[#30A46C]/10 p-3 text-sm text-[#30A46C]">
+              <div className="rounded-[12px] border border-positive/40 bg-positive/10 p-3 text-sm text-positive">
                 {message}
               </div>
             )}
             {error && (
               <div
-                className="rounded-[12px] border border-[#E5484D]/40 bg-[#E5484D]/10 p-3 text-sm text-[#E5484D]"
+                className="rounded-[12px] border border-negative/40 bg-negative/10 p-3 text-sm text-negative"
                 role="alert"
               >
                 {error}
               </div>
             )}
             <div>
-              <label htmlFor="admin-movie" className="mb-1 block text-xs text-[#9AA3B8]">
+              <label htmlFor="admin-movie" className="mb-1 block text-xs text-subtle">
                 Phim
               </label>
               <select
@@ -234,7 +238,7 @@ export function AdminPage() {
                   setMovieId(e.target.value);
                   setHallId('');
                 }}
-                className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
+                className="w-full rounded-[12px] border border-outline bg-raised px-3 py-2 text-sm text-ink"
               >
                 <option value="">Chọn phim</option>
                 {movies.map((movie) => (
@@ -245,7 +249,7 @@ export function AdminPage() {
               </select>
             </div>
             <div>
-              <label htmlFor="admin-start" className="mb-1 block text-xs text-[#9AA3B8]">
+              <label htmlFor="admin-start" className="mb-1 block text-xs text-subtle">
                 Giờ bắt đầu (giờ Việt Nam)
               </label>
               <input
@@ -257,11 +261,11 @@ export function AdminPage() {
                   setStartsAt(e.target.value);
                   setHallId('');
                 }}
-                className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
+                className="w-full rounded-[12px] border border-outline bg-raised px-3 py-2 text-sm text-ink"
               />
             </div>
             <div>
-              <label htmlFor="admin-hall" className="mb-1 block text-xs text-[#9AA3B8]">
+              <label htmlFor="admin-hall" className="mb-1 block text-xs text-subtle">
                 Rạp và phòng chiếu
               </label>
               <select
@@ -270,7 +274,7 @@ export function AdminPage() {
                 value={selectedHall}
                 disabled={!availableHalls.length || creating}
                 onChange={(e) => setHallId(e.target.value)}
-                className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
+                className="w-full rounded-[12px] border border-outline bg-raised px-3 py-2 text-sm text-ink"
               >
                 <option value="">
                   {movieId && startIso ? 'Chọn phòng còn trống' : 'Chọn phim và giờ bắt đầu trước'}
@@ -303,7 +307,7 @@ export function AdminPage() {
               )}
             </div>
             <div>
-              <label htmlFor="admin-price" className="mb-1 block text-xs text-[#9AA3B8]">
+              <label htmlFor="admin-price" className="mb-1 block text-xs text-subtle">
                 Giá cơ bản (VND)
               </label>
               <input
@@ -312,7 +316,7 @@ export function AdminPage() {
                 required
                 value={basePrice}
                 onChange={(e) => setBasePrice(e.target.value)}
-                className="w-full rounded-[12px] border border-[#262C3F] bg-[#1B2030] px-3 py-2 text-sm text-[#F3F4F8]"
+                className="w-full rounded-[12px] border border-outline bg-raised px-3 py-2 text-sm text-ink"
               />
             </div>
             <Button type="submit" loading={creating} disabled={!selectedHall}>
@@ -320,13 +324,13 @@ export function AdminPage() {
             </Button>
           </form>
           {dashboard.data && (
-            <div className="overflow-x-auto rounded-2xl border border-[#262C3F] bg-[#131722] p-5">
+            <div className="overflow-x-auto rounded-2xl border border-outline bg-panel p-5">
               <h2 className="mb-3 text-lg font-semibold">25 suất chiếu sắp tới gần nhất</h2>
               {showtimes.length === 0 ? (
                 <p>Chưa có suất chiếu sắp tới.</p>
               ) : (
                 <table className="w-full text-left text-sm">
-                  <thead className="text-[#9AA3B8]">
+                  <thead className="text-subtle">
                     <tr>
                       <th className="p-2">Phim</th>
                       <th className="p-2">Rạp / phòng</th>
@@ -337,7 +341,7 @@ export function AdminPage() {
                   </thead>
                   <tbody>
                     {showtimes.map((showtime) => (
-                      <tr key={showtime.id} className="border-t border-[#262C3F]">
+                      <tr key={showtime.id} className="border-t border-outline">
                         <td className="p-2">{showtime.movie.title}</td>
                         <td className="p-2">
                           {showtime.hall.cinema.name} · {showtime.hall.name}

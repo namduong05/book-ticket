@@ -33,7 +33,7 @@ export function RatingStars({ value = 0, onChange, readOnly = false, size = 'md'
               key={star}
               className={clsx(
                 iconSize,
-                filled ? 'fill-[#F5B301] text-[#F5B301]' : 'text-[#262C3F]'
+                filled ? 'fill-gold-ink text-gold-ink' : 'text-outline'
               )}
               aria-hidden="true"
             />
@@ -53,7 +53,7 @@ export function RatingStars({ value = 0, onChange, readOnly = false, size = 'md'
             <Star
               className={clsx(
                 iconSize,
-                filled ? 'fill-[#F5B301] text-[#F5B301]' : 'text-[#9AA3B8]'
+                filled ? 'fill-gold-ink text-gold-ink' : 'text-subtle'
               )}
             />
           </button>

@@ -22,6 +22,12 @@ async function tmdbRequest(path, params) {
   }
 }
 
+export async function fetchPopularTmdbMovieIds(page) {
+  const params = new URLSearchParams({ language: 'vi-VN', region: 'VN', page });
+  const { results } = await tmdbRequest('movie/popular', params);
+  return results.filter((movie) => !movie.adult).map(({ id }) => id);
+}
+
 export async function searchTmdbMovies(query) {
   const params = new URLSearchParams({ query, language: 'vi-VN', include_adult: 'false' });
   const { results } = await tmdbRequest('search/movie', params);

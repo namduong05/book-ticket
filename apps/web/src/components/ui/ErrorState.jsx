@@ -5,10 +5,10 @@ export function ErrorState({ message = 'Đã xảy ra lỗi khi tải dữ liệ
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center rounded-[16px] border border-[#E5484D]/40 bg-[#131722] px-6 py-8 text-center"
+      className="flex flex-col items-center justify-center rounded-[16px] border border-negative/40 bg-panel px-6 py-8 text-center"
     >
-      <AlertTriangle className="mb-2 h-7 w-7 text-[#E5484D]" aria-hidden="true" />
-      <p className="text-sm text-[#F3F4F8]">{message}</p>
+      <AlertTriangle className="mb-2 h-7 w-7 text-negative" aria-hidden="true" />
+      <p className="text-sm text-ink">{message}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry} className="mt-4">
           Thử lại

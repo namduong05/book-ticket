@@ -146,10 +146,10 @@ export function ShowtimePage({ createSocket = connectSocket }) {
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={showtime.movie.ageRating} />
           <Badge tone={showtime.hall.format} />
-          <span className="text-xs text-[#9AA3B8]">{showtime.audio}</span>
+          <span className="text-xs text-subtle">{showtime.audio}</span>
         </div>
-        <h1 className="text-2xl font-bold text-[#F3F4F8]">{showtime.movie.title}</h1>
-        <p className="text-sm text-[#9AA3B8]">
+        <h1 className="text-2xl font-bold text-ink">{showtime.movie.title}</h1>
+        <p className="text-sm text-subtle">
           {showtime.hall.cinema.name} · {showtime.hall.name} · {formatDateTimeVN(showtime.startsAt)}
         </p>
       </div>
@@ -160,7 +160,7 @@ export function ShowtimePage({ createSocket = connectSocket }) {
 
       {errorMsg && (
         <div
-          className="rounded-[12px] border border-[#E5484D]/40 bg-[#E5484D]/10 p-3 text-sm text-[#E5484D]"
+          className="rounded-[12px] border border-negative/40 bg-negative/10 p-3 text-sm text-negative"
           role="alert"
         >
           {errorMsg}
@@ -169,13 +169,13 @@ export function ShowtimePage({ createSocket = connectSocket }) {
 
       <SeatMap seats={seats} selectedIds={selectedIds} onToggleSeat={handleToggleSeat} />
 
-      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4 border-t border-[#262C3F] bg-[#131722]/95 px-4 py-3 backdrop-blur sm:static sm:rounded-[16px] sm:border sm:p-4">
+      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4 border-t border-outline bg-panel/95 px-4 py-3 backdrop-blur sm:static sm:rounded-[16px] sm:border sm:p-4">
         <div>
-          <p className="text-xs text-[#9AA3B8] sm:text-sm">
-            Đã chọn: <span className="font-semibold text-[#F3F4F8]">{selectedSeats.length}</span>{' '}
+          <p className="text-xs text-subtle sm:text-sm">
+            Đã chọn: <span className="font-semibold text-ink">{selectedSeats.length}</span>{' '}
             ghế {selectedSeats.length > 0 && `(${selectedSeats.map((s) => s.label).join(', ')})`}
           </p>
-          <p className="text-lg font-extrabold text-[#F5B301]">
+          <p className="text-lg font-extrabold text-gold-ink">
             {totalAmount.toLocaleString('vi-VN')} ₫
           </p>
         </div>

@@ -6,7 +6,7 @@ export function Avatar({ name = '?', className }) {
     <span
       aria-hidden="true"
       className={clsx(
-        'inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1B2030] border border-[#262C3F] text-xs font-bold text-[#F5B301]',
+        'inline-flex h-8 w-8 items-center justify-center rounded-full bg-raised border border-outline text-xs font-bold text-gold-ink',
         className
       )}
     >
