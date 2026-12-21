@@ -138,6 +138,7 @@ model Movie {
   featuredOrder Int?
   ratingSum     Int              @default(0)
   ratingCount   Int              @default(0)
+  ratingAverage Float            @default(dbgenerated())
   showtimes     Showtime[]
   reviews       Review[]
   dailyStats    MovieDailyStat[]

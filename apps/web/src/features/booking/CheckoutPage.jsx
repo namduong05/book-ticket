@@ -122,7 +122,7 @@ export function CheckoutPage() {
             aria-live={remainingSeconds <= 60 ? 'assertive' : 'off'}
             className={`rounded-full px-3 py-1 text-xs font-semibold ${
               isExpired
-                ? 'bg-[#E5484D]/20 text-[#E5484D]'
+                ? 'bg-[#E5484D]/20 text-[#FF8590]'
                 : 'bg-[#F5B301]/20 text-[#F5B301]'
             }`}
           >

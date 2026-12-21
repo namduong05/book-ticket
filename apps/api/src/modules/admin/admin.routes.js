@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { invalidateMovieCache } from '../catalog/movie-cache.js';
 import { AppError } from '../../lib/errors.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
@@ -74,7 +75,7 @@ const hideReviewSchema = z.object({
  * @param {object} deps
  * @param {import('@prisma/client').PrismaClient} deps.prisma
  */
-export function createAdminRouter({ prisma }) {
+export function createAdminRouter({ prisma, redis }) {
   const router = Router();
   router.use(requireAuth, requireRole('ADMIN'));
 
@@ -100,7 +101,15 @@ export function createAdminRouter({ prisma }) {
         prisma.showtime.count({ where: upcoming }),
         prisma.movie.findMany({
           orderBy: [{ title: 'asc' }, { id: 'asc' }],
-          select: { id: true, slug: true, title: true, tmdbId: true, ageRating: true },
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            tmdbId: true,
+            ageRating: true,
+            synopsis: true,
+            posterUrl: true,
+          },
         }),
         prisma.hall.findMany({
           orderBy: [{ cinema: { name: 'asc' } }, { name: 'asc' }],
@@ -192,7 +201,8 @@ export function createAdminRouter({ prisma }) {
           create: { ...data, tmdbId, slug: `tmdb-${tmdbId}` },
           update: data,
         });
-        res.json({ movie });
+        await invalidateMovieCache(redis);
+      res.json({ movie });
       } catch (err) {
         if (err?.code === 'P2002') {
           return next(
@@ -212,6 +222,7 @@ export function createAdminRouter({ prisma }) {
           releaseDate: new Date(`${req.body.releaseDate}T00:00:00.000Z`),
         },
       });
+      await invalidateMovieCache(redis);
       res.status(201).json({ movie });
     } catch (err) {
       if (err?.code === 'P2002') {
@@ -220,6 +231,58 @@ export function createAdminRouter({ prisma }) {
       return next(err);
     }
   });
+
+  router.patch(
+    '/movies/:id',
+    validate({
+      params: idParamsSchema,
+      body: createMovieSchema
+        .pick({
+          title: true,
+          synopsis: true,
+          ageRating: true,
+          posterUrl: true,
+        })
+        .partial(),
+    }),
+    async (req, res, next) => {
+      try {
+        const movie = await prisma.movie.update({ where: { id: req.params.id }, data: req.body });
+        await invalidateMovieCache(redis);
+      res.json({ movie });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/reviews',
+    validate({ query: z.object({ cursor: z.string().uuid().optional() }) }),
+    async (req, res, next) => {
+      try {
+        const { cursor } = req.validatedQuery;
+        const reviews = await prisma.review.findMany({
+          take: 26,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          select: {
+            id: true,
+            rating: true,
+            content: true,
+            isHidden: true,
+            movie: { select: { title: true } },
+          },
+        });
+        res.json({
+          reviews: reviews.slice(0, 25),
+          nextCursor: reviews.length > 25 ? reviews[24].id : null,
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.get(
     '/showtimes/availability',
@@ -279,22 +342,23 @@ export function createAdminRouter({ prisma }) {
     validate({ params: idParamsSchema }),
     async (req, res, next) => {
       try {
-        const confirmedCount = await prisma.booking.count({
-          where: { showtimeId: req.params.id, status: 'CONFIRMED' },
-        });
-        if (confirmedCount > 0) {
-          return next(
-            new AppError(
+        const showtime = await prisma.$transaction(async (tx) => {
+          const [showtime] = await tx.$queryRaw`
+            SELECT id FROM "Showtime" WHERE id = ${req.params.id}::uuid FOR UPDATE
+          `;
+          if (!showtime) throw new AppError('NOT_FOUND', 404, 'Không tìm thấy suất chiếu');
+          const confirmedCount = await tx.booking.count({
+            where: { showtimeId: showtime.id, status: 'CONFIRMED' },
+          });
+          if (confirmedCount > 0) {
+            throw new AppError(
               'HAS_CONFIRMED_BOOKINGS',
               409,
               'Không thể huỷ suất chiếu đã có vé thanh toán'
-            )
-          );
-        }
+            );
+          }
 
-        const showtime = await prisma.showtime.update({
-          where: { id: req.params.id },
-          data: { status: 'CANCELLED' },
+          return tx.showtime.update({ where: { id: showtime.id }, data: { status: 'CANCELLED' } });
         });
         return res.status(200).json({ showtime });
       } catch (err) {
@@ -312,6 +376,7 @@ export function createAdminRouter({ prisma }) {
           where: { id: req.params.id },
           data: { isHidden: req.body.isHidden },
         });
+        await invalidateMovieCache(redis);
         res.status(200).json({ review });
       } catch (err) {
         next(err);

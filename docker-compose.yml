@@ -47,6 +47,7 @@ services:
       MAX_SEATS_PER_BOOKING: 6
       CORS_ORIGIN: http://localhost:5175
       RUN_MIGRATIONS: 'true'
+      SEED_ON_START: ${SEED_ON_START:-false}
     ports:
       - '3002:3002'
     depends_on:

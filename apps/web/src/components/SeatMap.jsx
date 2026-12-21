@@ -27,18 +27,28 @@ export function SeatMap({ seats, selectedIds, onToggleSeat }) {
   }
 
   function handleKeyDown(e, currentSeatId) {
-    const buttons = Array.from(
-      e.currentTarget.closest('[data-seat-grid]')?.querySelectorAll('button[data-seat-id]') || []
-    );
-    const idx = buttons.findIndex((b) => b.dataset.seatId === currentSeatId);
-    if (idx === -1) return;
-
-    if (e.key === 'ArrowRight' && idx + 1 < buttons.length) {
+    const seat = seats.find(({ id }) => id === currentSeatId);
+    const rows = [...rowsMap.keys()];
+    let target;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const direction = e.key === 'ArrowRight' ? 1 : -1;
+      const row = rowsMap.get(seat.row);
+      const index = row.findIndex(({ id }) => id === currentSeatId);
+      const candidates = direction === 1 ? row.slice(index + 1) : row.slice(0, index).reverse();
+      target = candidates.find(({ status }) => status === 'AVAILABLE');
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const direction = e.key === 'ArrowDown' ? 1 : -1;
+      const row = rowsMap.get(rows[rows.indexOf(seat.row) + direction]) || [];
+      target = row
+        .filter(({ status }) => status === 'AVAILABLE')
+        .sort((a, b) => Math.abs(a.number - seat.number) - Math.abs(b.number - seat.number))[0];
+    }
+    if (target) {
       e.preventDefault();
-      buttons[idx + 1].focus();
-    } else if (e.key === 'ArrowLeft' && idx - 1 >= 0) {
-      e.preventDefault();
-      buttons[idx - 1].focus();
+      e.currentTarget
+        .closest('[data-seat-grid]')
+        .querySelector(`[data-seat-id="${target.id}"]`)
+        ?.focus();
     }
   }
 
@@ -77,6 +87,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat }) {
         <div className="space-y-2">
           {Array.from(rowsMap.entries()).map(([row, rowSeats]) => (
             <div key={row} className="flex items-center justify-center gap-2">
+              <span className="w-5 shrink-0 text-center text-xs text-[#9AA3B8]">{row}</span>
               <div className="flex gap-1.5">
                 {rowSeats.map((seat) => {
                   const isSelected = selectedSet.has(seat.id);

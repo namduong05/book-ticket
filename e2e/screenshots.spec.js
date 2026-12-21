@@ -1,27 +1,27 @@
 import { test } from '@playwright/test';
+import { prepareCinemaPages } from './cinema-pages.js';
 
-const VIEWPORTS = [
-  { name: '375', width: 375, height: 812 },
-  { name: '768', width: 768, height: 1024 },
-  { name: '1440', width: 1440, height: 900 },
+const viewports = [
+  { width: 375, height: 812 },
+  { width: 768, height: 1024 },
+  { width: 1440, height: 900 },
 ];
 
-const PAGES = [
-  { name: 'home', path: '/' },
-  { name: 'movies', path: '/movies' },
-  { name: 'cinemas', path: '/cinemas' },
-  { name: 'login', path: '/login' },
-];
-
-test('capture screenshots across viewports', async ({ page }) => {
-  for (const vp of VIEWPORTS) {
-    await page.setViewportSize({ width: vp.width, height: vp.height });
-    for (const pg of PAGES) {
-      await page.goto(pg.path, { waitUntil: 'networkidle' });
-      await page.screenshot({
-        path: `docs/screenshots/${pg.name}-${vp.name}.png`,
-        fullPage: false,
-      });
+test('capture main pages across viewports', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { pages, cleanup } = await prepareCinemaPages(page.request, { signedIn: true });
+  try {
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      for (const { name, path } of pages) {
+        await page.goto(path, { waitUntil: 'networkidle' });
+        await page.screenshot({
+          path: `docs/screenshots/${name}-${viewport.width}.png`,
+          fullPage: false,
+        });
+      }
     }
+  } finally {
+    await cleanup();
   }
 });

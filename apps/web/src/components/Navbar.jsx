@@ -54,7 +54,7 @@ export function Navbar() {
           </div>
           {user ? (
             <div className="flex items-center gap-2">
-              <Link to="/tickets" className="flex items-center gap-2 text-sm text-[#F3F4F8] md:hidden">
+              <Link to="/tickets" aria-label="Vé của tôi" className="flex items-center gap-2 text-sm text-[#F3F4F8] md:hidden">
                 <Avatar name={user.name} />
               </Link>
               <div className="hidden items-center gap-2 md:flex">

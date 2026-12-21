@@ -2,6 +2,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Film, LayoutDashboard } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
+import {
+  AdminMovieEditor,
+  AdminReviews,
+  CancelShowtimeButton,
+} from '../features/admin/AdminManagement.jsx';
 import { AdminSalesCharts } from '../features/admin/AdminSalesCharts.jsx';
 import { TmdbMovieForm } from '../features/admin/TmdbMovieForm.jsx';
 import { Button } from '../components/ui/index.js';
@@ -12,6 +17,7 @@ const sections = [
   { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
   { id: 'movies', label: 'Phim', icon: Film },
   { id: 'showtimes', label: 'Suất chiếu', icon: CalendarDays },
+  { id: 'reviews', label: 'Đánh giá', icon: Film },
 ];
 const formatNumber = new Intl.NumberFormat('vi-VN');
 const formatCurrency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
@@ -166,6 +172,7 @@ export function AdminPage() {
 
         {section === 'overview' && <AdminSalesCharts userId={user.id} />}
 
+        {section === 'reviews' && <AdminReviews userId={user.id} />}
         <section hidden={section !== 'movies'} className="space-y-5">
           <TmdbMovieForm
             onSaved={async (movie) => {
@@ -187,6 +194,7 @@ export function AdminPage() {
                         {movie.title}
                       </Link>
                       <span className="text-sm text-[#9AA3B8]">{movie.ageRating}</span>
+                      <AdminMovieEditor movie={movie} onSaved={refreshDashboard} />
                     </li>
                   ))}
                 </ul>
@@ -324,6 +332,7 @@ export function AdminPage() {
                       <th className="p-2">Rạp / phòng</th>
                       <th className="p-2">Giờ chiếu (VN)</th>
                       <th className="p-2">Giá cơ bản</th>
+                      <th className="p-2">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -335,6 +344,19 @@ export function AdminPage() {
                         </td>
                         <td className="p-2">{formatDate.format(new Date(showtime.startsAt))}</td>
                         <td className="p-2">{formatCurrency.format(showtime.basePrice)}</td>
+                        <td className="p-2">
+                          <CancelShowtimeButton
+                            showtime={showtime}
+                            onSaved={async () => {
+                              await Promise.all([
+                                refreshDashboard(),
+                                queryClient.invalidateQueries({
+                                  queryKey: ['admin-showtime-availability'],
+                                }),
+                              ]);
+                            }}
+                          />
+                        </td>
                       </tr>
                     ))}
                   </tbody>

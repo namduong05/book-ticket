@@ -2,15 +2,17 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+const apiProxy = process.env.BOOKTICKETS_API_PROXY || 'http://localhost:3002';
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5175,
     strictPort: true,
     proxy: {
-      '/api': 'http://localhost:3002',
+      '/api': apiProxy,
       '/socket.io': {
-        target: 'http://localhost:3002',
+        target: apiProxy,
         ws: true,
       },
     },

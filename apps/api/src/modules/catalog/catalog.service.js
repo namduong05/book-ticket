@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
+import { movieCacheVersion } from './movie-cache.js';
 import { seatPrice } from '../bookings/pricing.js';
 
 /**
@@ -179,7 +180,7 @@ export function createCatalogService({ prisma, redis }) {
     },
 
     async listMovies({ status, genre, q, sort = 'newest', city, cursor, limit = 12 } = {}) {
-      const cacheKey = `cache:movies:list:${JSON.stringify({ status, genre, q, sort, city, cursor, limit })}`;
+      const cacheKey = `cache:movies:list:v2:${await movieCacheVersion(redis)}:${JSON.stringify({ status, genre, q, sort, city, cursor, limit })}`;
       try {
         const cached = await redis.get(cacheKey);
         if (cached) {
@@ -233,15 +234,9 @@ export function createCatalogService({ prisma, redis }) {
         where.id = { in: ids };
       }
 
-      if (cursor) {
-        where.id = where.id
-          ? { in: where.id.in, gt: cursor }
-          : { gt: cursor };
-      }
-
       let orderBy = [{ releaseDate: 'desc' }, { id: 'asc' }];
       if (sort === 'rating') {
-        orderBy = [{ ratingSum: 'desc' }, { id: 'asc' }];
+        orderBy = [{ ratingAverage: 'desc' }, { id: 'asc' }];
       } else if (sort === 'popular') {
         orderBy = [{ ratingCount: 'desc' }, { releaseDate: 'desc' }, { id: 'asc' }];
       }
@@ -250,6 +245,7 @@ export function createCatalogService({ prisma, redis }) {
         where,
         orderBy,
         take: limit + 1,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         select: {
           id: true,
           slug: true,
@@ -545,7 +541,7 @@ export function createCatalogService({ prisma, redis }) {
      * @param {{ limit?: number }} [opts]
      */
     async getTrendingMovies({ limit = 10 } = {}) {
-      const cacheKey = `cache:movies:trending:${limit}`;
+      const cacheKey = `cache:movies:trending:${await movieCacheVersion(redis)}:${limit}`;
       try {
         const cached = await redis.get(cacheKey);
         if (cached) {
@@ -645,8 +641,8 @@ export function createCatalogService({ prisma, redis }) {
     /**
      * Idempotently sync today's Redis movie views into MovieDailyStat.
      */
-    async syncDailyMovieViews() {
-      const todayStr = todayDateStrVN();
+    async syncDailyMovieViews(date = new Date()) {
+      const todayStr = todayDateStrVN(date);
       const dayKey = todayStr.replaceAll('-', '');
       const dateUtc = new Date(`${todayStr}T00:00:00.000Z`);
 

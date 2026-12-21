@@ -584,13 +584,7 @@ export async function seed(prisma, { refreshShowtimes = false } = {}) {
           },
         });
 
-        await prisma.movie.update({
-          where: { id: st.movieId },
-          data: {
-            ratingSum: { increment: rating },
-            ratingCount: { increment: 1 },
-          },
-        });
+
 
         reviewCount += 1;
       }

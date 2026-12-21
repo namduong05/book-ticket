@@ -27,8 +27,8 @@ sequenceDiagram
   participant PG as PostgreSQL
   participant Queue as BullMQ
 
-  User->>Web: Chọn tối đa 6 ghế & bấm Giữ chỗ
-  Web->>API: POST /api/bookings {eventId, seatIds}
+  User->>Web: Chọn tối đa 8 ghế & bấm Giữ chỗ
+  Web->>API: POST /api/bookings {showtimeId, seatIds}
   API->>Redis: EVAL holdSeatsLua (all-or-nothing, TTL)
   alt Ghế đã bị giữ
     Redis-->>API: 0
@@ -83,4 +83,26 @@ sequenceDiagram
       API-->>Web: 200 OK {booking, payment}
     end
   end
+```
+
+
+## Mô hình dữ liệu rạp phim
+
+```mermaid
+erDiagram
+    CITY ||--o{ CINEMA : contains
+    CINEMA ||--o{ HALL : contains
+    HALL ||--o{ SEAT : contains
+    HALL ||--o{ SHOWTIME : hosts
+    MOVIE ||--o{ SHOWTIME : screens
+    USER ||--o{ BOOKING : places
+    SHOWTIME ||--o{ BOOKING : receives
+    BOOKING ||--o{ BOOKING_SEAT : reserves
+    SEAT ||--o{ BOOKING_SEAT : appears_in
+    SHOWTIME ||--o{ BOOKING_SEAT : scopes
+    BOOKING ||--o{ PAYMENT : attempts
+    BOOKING ||--o| REVIEW : verifies
+    MOVIE ||--o{ REVIEW : receives
+    USER ||--o{ REVIEW : writes
+    MOVIE ||--o{ MOVIE_DAILY_STAT : tracks
 ```

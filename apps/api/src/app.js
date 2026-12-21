@@ -76,7 +76,7 @@ export function createApp({ prisma, redis, expiryQueue = {}, realtimePublisher =
   });
   app.use('/api/movies/:slug/reviews', movieReviewsRouter);
   app.use('/api/reviews', featuredReviewsRouter);
-  app.use('/api/admin', createAdminRouter({ prisma }));
+  app.use('/api/admin', createAdminRouter({ prisma, redis }));
 
   const seatHoldService = createSeatHoldService({ redis });
   const bookingService = createBookingService({

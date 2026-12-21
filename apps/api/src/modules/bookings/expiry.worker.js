@@ -9,7 +9,7 @@ import { createBullRedisConnection, EXPIRY_QUEUE_NAME } from './expiry.queue.js'
  * @param {ReturnType<import('./seat-hold.service.js').createSeatHoldService>} deps.seatHoldService
  * @param {{ publishSeatUpdate?: (showtimeId: string, seatIds: string[], status: string) => Promise<void> }} [deps.realtimePublisher]
  */
-export function createExpiryHandlers({ prisma, seatHoldService, realtimePublisher = {} }) {
+export function createExpiryHandlers({ prisma, seatHoldService, realtimePublisher = {}, syncMovieViews }) {
   /**
    * Idempotently expire a single PENDING booking if it is past expiresAt.
    * Uses SELECT ... FOR UPDATE to serialize against concurrent payment.
@@ -98,6 +98,8 @@ export function createExpiryHandlers({ prisma, seatHoldService, realtimePublishe
       async (job) => {
         if (job.name === 'expire-booking') {
           await expireBooking(job.data.bookingId);
+        } else if (job.name === 'sync-movie-views') {
+          await syncMovieViews?.();
         } else if (job.name === 'sweep-expired') {
           const count = await sweepExpiredBookings();
           if (count > 0) {

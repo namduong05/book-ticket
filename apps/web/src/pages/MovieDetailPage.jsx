@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Calendar, Clock, Play, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { ReviewCard } from '../components/ReviewCard.jsx';
 import { ReviewModal } from '../components/ReviewModal.jsx';
 import { ShowtimeButton } from '../components/ShowtimeButton.jsx';
@@ -53,6 +53,7 @@ function buildNext7DaysVN() {
 
 export function MovieDetailPage() {
   const { slug } = useParams();
+  const [params, setParams] = useSearchParams();
   const { user } = useAuth();
   const { city } = useCity();
 
@@ -264,7 +265,11 @@ export function MovieDetailPage() {
           </Chip>
         </div>
 
-        {reviews.length === 0 ? (
+        {reviewsQuery.isPending ? (
+          <Skeleton variant="card" />
+        ) : reviewsQuery.isError ? (
+          <ErrorState message="Không thể tải đánh giá." onRetry={reviewsQuery.refetch} />
+        ) : reviews.length === 0 ? (
           <EmptyState title="Chưa có đánh giá nào cho phim này" />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -288,7 +293,14 @@ export function MovieDetailPage() {
       </section>
 
       {hasSafeTrailer && (
-        <Modal open={trailerOpen} onClose={() => setTrailerOpen(false)} title={`Trailer: ${movie.title}`}>
+        <Modal open={trailerOpen || params.get('trailer') === '1'} onClose={() => {
+          setTrailerOpen(false);
+          if (params.has('trailer')) {
+            const next = new URLSearchParams(params);
+            next.delete('trailer');
+            setParams(next, { replace: true });
+          }
+        }} title={`Trailer: ${movie.title}`}>
           <div className="aspect-video w-full overflow-hidden rounded-[12px] bg-black">
             <iframe
               src={movie.trailerUrl}

@@ -98,6 +98,13 @@ export function createPaymentService({ prisma, seatHoldService, realtimePublishe
           };
         }
 
+        const [showtime] = await tx.$queryRaw`
+          SELECT status FROM "Showtime" WHERE id = ${booking.showtimeId}::uuid FOR SHARE
+        `;
+        if (showtime?.status !== 'SCHEDULED') {
+          throw new AppError('BOOKING_CLOSED', 409, 'Suất chiếu đã đóng đặt vé');
+        }
+
         const gatewayRes = await chargeMockGateway({
           amount: booking.totalAmount,
           simulate,

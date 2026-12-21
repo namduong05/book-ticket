@@ -44,7 +44,7 @@ describe('MovieDetailPage & ShowtimeButton (C08)', () => {
     );
 
     expect(screen.getAllByText('Sắp hết').length).toBeGreaterThan(0);
-    const disabledBtn = screen.getByRole('button', { name: /Suất/ });
+    const disabledBtn = screen.getByRole('button', { name: /17:00/ });
     expect(disabledBtn).toBeDisabled();
   });
 

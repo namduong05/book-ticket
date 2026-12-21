@@ -22,6 +22,7 @@ export function MoviesPage() {
   const q = searchParams.get('q') || '';
 
   const [qInput, setQInput] = useState(q);
+  const [windowIndex, setWindowIndex] = useState(0);
 
   useEffect(() => {
     setQInput(q);
@@ -66,6 +67,10 @@ export function MoviesPage() {
     setSearchParams(next);
     setQInput('');
   }
+
+  useEffect(() => {
+    setWindowIndex(0);
+  }, [status, genre, sort, q, city]);
 
   const query = useInfiniteQuery({
     queryKey: ['movies', 'list', { status, genre, sort, q, city }],
@@ -188,19 +193,33 @@ export function MoviesPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {items.map((movie) => (
+            {items.slice(windowIndex * 60, (windowIndex + 1) * 60).map((movie) => (
               <MovieCard key={movie.id} movie={movie} />
             ))}
           </div>
-          {query.hasNextPage && (
-            <div className="flex justify-center pt-2">
-              <Button
-                variant="secondary"
-                loading={query.isFetchingNextPage}
-                onClick={() => query.fetchNextPage()}
-              >
-                Tải thêm
-              </Button>
+          {(query.hasNextPage || windowIndex > 0 || items.length > (windowIndex + 1) * 60) && (
+            <div className="flex justify-center gap-2 pt-2">
+              {windowIndex > 0 && (
+                <Button variant="secondary" onClick={() => setWindowIndex(windowIndex - 1)}>
+                  Trang trước
+                </Button>
+              )}
+              {(query.hasNextPage || items.length > (windowIndex + 1) * 60) && (
+                <Button
+                  variant="secondary"
+                  loading={query.isFetchingNextPage}
+                  onClick={async () => {
+                    const end = (windowIndex + 1) * 60;
+                    const result = items.length > end ? query : await query.fetchNextPage();
+                    const total = new Set(
+                      result.data?.pages.flatMap((page) => page.items.map((movie) => movie.id))
+                    ).size;
+                    if (items.length >= end && total > end) setWindowIndex(windowIndex + 1);
+                  }}
+                >
+                  Tải thêm
+                </Button>
+              )}
             </div>
           )}
         </>

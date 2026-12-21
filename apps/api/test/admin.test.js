@@ -256,6 +256,14 @@ describe('Admin API (C13)', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({ isHidden: true });
       expect(hideRes.status).toBe(200);
+    const updatedMovie = await prisma.movie.findUniqueOrThrow({ where: { id: hideRes.body.review.movieId } });
+    const visible = await prisma.review.aggregate({
+      where: { movieId: updatedMovie.id, isHidden: false },
+      _sum: { rating: true },
+      _count: true,
+    });
+    expect(updatedMovie.ratingCount).toBe(visible._count);
+    expect(updatedMovie.ratingSum).toBe(visible._sum.rating ?? 0);
       expect(hideRes.body.review.isHidden).toBe(true);
     }
   });

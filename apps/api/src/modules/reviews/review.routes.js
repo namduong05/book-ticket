@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../../middleware/auth.js';
 import { createReviewRateLimiter } from '../../middleware/rate-limit.js';
+import { invalidateMovieCache } from '../catalog/movie-cache.js';
 import { validate } from '../../middleware/validate.js';
 import {
   createReviewSchema,
@@ -70,6 +71,7 @@ export function createReviewRouters({ reviewService, redis }) {
           title: req.body.title,
           content: req.body.content,
         });
+        await invalidateMovieCache(redis);
         res.status(201).json({ review });
       } catch (err) {
         next(err);
@@ -90,6 +92,7 @@ export function createReviewRouters({ reviewService, redis }) {
           title: req.body.title,
           content: req.body.content,
         });
+        await invalidateMovieCache(redis);
         res.status(200).json({ review });
       } catch (err) {
         next(err);
@@ -107,6 +110,7 @@ export function createReviewRouters({ reviewService, redis }) {
           userId: req.user.id,
           movieSlug: req.params.slug,
         });
+        await invalidateMovieCache(redis);
         res.status(204).send();
       } catch (err) {
         next(err);

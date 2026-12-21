@@ -75,11 +75,17 @@ export function ShowtimePage({ createSocket = connectSocket }) {
       queryClient.invalidateQueries({ queryKey: ['my-tickets'] });
       navigate(`/checkout/${booking.id}`);
     },
-    onError: (err) => {
+    onError: async (err, attemptedIds) => {
       setErrorMsg(err.message || 'Không thể giữ chỗ');
       if (err.status === 409) {
         setSelectedIds([]);
-        queryClient.invalidateQueries({ queryKey: ['showtime-seats', showtimeId] });
+        const { data } = await seatsQuery.refetch();
+        const conflicts = data?.seats.filter(
+          (seat) => attemptedIds.includes(seat.id) && seat.status !== 'AVAILABLE'
+        );
+        if (err.code === 'SEAT_UNAVAILABLE' && conflicts?.length) {
+          setErrorMsg(`Ghế không còn trống: ${conflicts.map(({ label }) => label).join(', ')}.`);
+        }
       }
     },
   });
@@ -166,8 +172,8 @@ export function ShowtimePage({ createSocket = connectSocket }) {
       <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4 border-t border-[#262C3F] bg-[#131722]/95 px-4 py-3 backdrop-blur sm:static sm:rounded-[16px] sm:border sm:p-4">
         <div>
           <p className="text-xs text-[#9AA3B8] sm:text-sm">
-            Đã chọn: <span className="font-semibold text-[#F3F4F8]">{selectedSeats.length}</span> ghế{' '}
-            {selectedSeats.length > 0 && `(${selectedSeats.map((s) => s.label).join(', ')})`}
+            Đã chọn: <span className="font-semibold text-[#F3F4F8]">{selectedSeats.length}</span>{' '}
+            ghế {selectedSeats.length > 0 && `(${selectedSeats.map((s) => s.label).join(', ')})`}
           </p>
           <p className="text-lg font-extrabold text-[#F5B301]">
             {totalAmount.toLocaleString('vi-VN')} ₫

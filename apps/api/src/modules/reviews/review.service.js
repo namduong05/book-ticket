@@ -123,13 +123,6 @@ export function createReviewService({ prisma }) {
             },
           });
 
-          await tx.movie.update({
-            where: { id: movie.id },
-            data: {
-              ratingSum: { increment: rating },
-              ratingCount: { increment: 1 },
-            },
-          });
 
           return created;
         });
@@ -154,9 +147,6 @@ export function createReviewService({ prisma }) {
           throw new AppError('NOT_FOUND', 404, 'Review not found');
         }
 
-        const nextRating = rating ?? existing.rating;
-        const delta = nextRating - existing.rating;
-
         const saved = await tx.review.update({
           where: { id: existing.id },
           data: {
@@ -176,12 +166,6 @@ export function createReviewService({ prisma }) {
           },
         });
 
-        if (delta !== 0) {
-          await tx.movie.update({
-            where: { id: movie.id },
-            data: { ratingSum: { increment: delta } },
-          });
-        }
 
         return saved;
       });
@@ -201,13 +185,6 @@ export function createReviewService({ prisma }) {
         }
 
         await tx.review.delete({ where: { id: existing.id } });
-        await tx.movie.update({
-          where: { id: movie.id },
-          data: {
-            ratingSum: { decrement: existing.rating },
-            ratingCount: { decrement: 1 },
-          },
-        });
       });
     },
 

@@ -37,14 +37,61 @@ async function seedLoadtestData(runTag) {
   }));
   await prisma.user.createMany({ data: users });
 
-  const event = await prisma.event.create({
+  const city = await prisma.city.create({ data: { name: runTag, slug: runTag } });
+  const cinema = await prisma.cinema.create({
     data: {
-      id: randomUUID(),
-      name: `Loadtest Event ${runTag}`,
-      venue: 'Loadtest Arena',
-      startsAt: new Date('2026-12-31T13:00:00.000Z'),
+      cityId: city.id,
+      name: runTag,
+      slug: runTag,
+      address: 'Load test',
+      district: '',
+      phone: '',
+      description: '',
+      amenities: [],
+      openingHours: '',
+      imageUrl: '',
     },
   });
+  const hall = await prisma.hall.create({
+    data: {
+      cinemaId: cinema.id,
+      name: 'Load test',
+      format: 'TWO_D',
+      rowCount: 10,
+      colCount: 10,
+    },
+  });
+  const movie = await prisma.movie.create({
+    data: {
+      slug: runTag,
+      title: 'Load test',
+      synopsis: '',
+      durationMin: 100,
+      genres: [],
+      ageRating: 'P',
+      releaseDate: new Date(),
+      language: 'vi',
+      director: '',
+      cast: [],
+      posterUrl: '',
+      backdropUrl: '',
+    },
+  });
+  const start = Date.now() + 86400_000;
+  const showtimes = await Promise.all(
+    [0, 1].map((index) =>
+      prisma.showtime.create({
+        data: {
+          movieId: movie.id,
+          hallId: hall.id,
+          startsAt: new Date(start + index * 7200_000),
+          endsAt: new Date(start + index * 7200_000 + 6900_000),
+          basePrice: 90000,
+          audio: 'Test',
+        },
+      })
+    )
+  );
 
   const seats = [];
   for (let r = 0; r < 10; r += 1) {
@@ -52,11 +99,10 @@ async function seedLoadtestData(runTag) {
     for (let n = 1; n <= 10; n += 1) {
       seats.push({
         id: randomUUID(),
-        eventId: event.id,
+        hallId: hall.id,
         label: `${row}${n}`,
         row,
         number: n,
-        price: 500000,
       });
     }
   }
@@ -68,13 +114,13 @@ async function seedLoadtestData(runTag) {
     })
   );
 
-  return { users, event, seats, tokens };
+  return { showtimes, seats, tokens };
 }
 
 const httpAgent = new http.Agent({ keepAlive: true, maxSockets: 128 });
 
-function postBooking(port, token, eventId, seatIds) {
-  const payload = JSON.stringify({ eventId, seatIds });
+function postBooking(port, token, showtimeId, seatIds) {
+  const payload = JSON.stringify({ showtimeId, seatIds });
   const start = performance.now();
   return new Promise((resolve, reject) => {
     const req = http.request(
@@ -103,11 +149,11 @@ function postBooking(port, token, eventId, seatIds) {
   });
 }
 
-async function runScenarioA(baseUrl, tokens, eventId, seatId) {
+async function runScenarioA(baseUrl, tokens, showtimeId, seatId) {
   const start = performance.now();
   const results = await Promise.all(
     Array.from({ length: SCENARIO_A_REQUESTS }, (_, idx) =>
-      postBooking(baseUrl, tokens[idx % tokens.length], eventId, [seatId])
+      postBooking(baseUrl, tokens[idx % tokens.length], showtimeId, [seatId])
     )
   );
   const totalMs = performance.now() - start;
@@ -127,7 +173,7 @@ async function runScenarioA(baseUrl, tokens, eventId, seatId) {
   };
 }
 
-async function runScenarioB(baseUrl, tokens, eventId, seats) {
+async function runScenarioB(baseUrl, tokens, showtimeId, seats) {
   const seatIdsAll = seats.map((s) => s.id);
   const results = [];
   let cursor = 0;
@@ -145,7 +191,7 @@ async function runScenarioB(baseUrl, tokens, eventId, seats) {
       const res = await postBooking(
         baseUrl,
         tokens[idx % tokens.length],
-        eventId,
+        showtimeId,
         Array.from(picked)
       );
       results.push(res);
@@ -170,12 +216,12 @@ async function runScenarioB(baseUrl, tokens, eventId, seats) {
   };
 }
 
-async function verifyInvariants(eventId) {
+async function verifyInvariants(showtimeId) {
   const duplicateActiveSeats = await prisma.$queryRaw`
     SELECT bs."seatId", COUNT(*)::int AS cnt
     FROM "BookingSeat" bs
     JOIN "Booking" b ON b.id = bs."bookingId"
-    WHERE b."eventId" = ${eventId}::uuid AND bs."isActive" = true
+    WHERE b."showtimeId" = ${showtimeId}::uuid AND bs."isActive" = true
     GROUP BY bs."seatId"
     HAVING COUNT(*) > 1
   `;
@@ -183,14 +229,14 @@ async function verifyInvariants(eventId) {
   const activeSeatCount = await prisma.bookingSeat.count({
     where: {
       isActive: true,
-      booking: { eventId },
+      booking: { showtimeId },
     },
   });
 
   const activeBookingSeatCount = await prisma.bookingSeat.count({
     where: {
       booking: {
-        eventId,
+        showtimeId,
         status: { in: ['PENDING', 'CONFIRMED'] },
       },
     },
@@ -207,47 +253,68 @@ async function verifyInvariants(eventId) {
 async function main() {
   const app = createApp({ prisma, redis });
   const server = createServer(app);
-  await new Promise((resolve) => server.listen({ port: 0, host: '127.0.0.1', backlog: 2048 }, resolve));
+  await new Promise((resolve) =>
+    server.listen({ port: 0, host: '127.0.0.1', backlog: 2048 }, resolve)
+  );
   const { port } = server.address();
 
   const runTag = randomUUID().slice(0, 8);
-  let eventId;
-  let userIds = [];
+  let data;
 
   try {
-    const data = await seedLoadtestData(runTag);
-    eventId = data.event.id;
-    userIds = data.users.map((u) => u.id);
+    data = await seedLoadtestData(runTag);
+    const [{ id: showtimeId }, { id: otherShowtimeId }] = data.showtimes;
 
-    const scenarioA = await runScenarioA(port, data.tokens, eventId, data.seats[0].id);
-    const invA = await verifyInvariants(eventId);
+    const scenarioA = await runScenarioA(port, data.tokens, showtimeId, data.seats[0].id);
+    const invA = await verifyInvariants(showtimeId);
 
     // Reset Scenario A booking before Scenario B
-    await prisma.booking.deleteMany({ where: { eventId } });
-    await redis.del(`hold:${eventId}:${data.seats[0].id}`);
+    await prisma.booking.deleteMany({ where: { showtimeId } });
+    await redis.del(`hold:${showtimeId}:${data.seats[0].id}`);
 
-    const scenarioB = await runScenarioB(port, data.tokens, eventId, data.seats);
-    const invB = await verifyInvariants(eventId);
+    const scenarioB = await runScenarioB(port, data.tokens, showtimeId, data.seats);
+    const invB = await verifyInvariants(showtimeId);
+
+    await prisma.booking.deleteMany({ where: { showtimeId } });
+    await redis.del(...data.seats.map(({ id }) => `hold:${showtimeId}:${id}`));
+    const scenarioC = await Promise.all(
+      [showtimeId, otherShowtimeId].map((id) =>
+        runScenarioA(port, data.tokens, id, data.seats[0].id)
+      )
+    );
+    const invariantsC = await Promise.all([showtimeId, otherShowtimeId].map(verifyInvariants));
 
     const output = {
       scenarioA,
       invariantsA: invA,
       scenarioB,
       invariantsB: invB,
+      scenarioC,
+      invariantsC,
     };
     console.log(JSON.stringify(output, null, 2));
 
-    if (scenarioA.created !== 1 || !invA.ok || !invB.ok) {
+    if (
+      scenarioA.created !== 1 ||
+      scenarioA.other ||
+      scenarioB.other ||
+      !invA.ok ||
+      !invB.ok ||
+      !invariantsC.every(({ ok }) => ok) ||
+      !scenarioC.every(({ created, other }) => created === 1 && other === 0)
+    ) {
       process.exitCode = 1;
     }
   } finally {
-    if (eventId) {
-      await prisma.booking.deleteMany({ where: { eventId } });
-      await prisma.event.deleteMany({ where: { id: eventId } });
+    if (data) {
+      const holdKeys = data.showtimes.flatMap(({ id: showtimeId }) =>
+        data.seats.map(({ id }) => `hold:${showtimeId}:${id}`)
+      );
+      await redis.del(...holdKeys);
     }
-    if (userIds.length > 0) {
-      await prisma.user.deleteMany({ where: { id: { in: userIds } } });
-    }
+    await prisma.city.deleteMany({ where: { slug: runTag } });
+    await prisma.movie.deleteMany({ where: { slug: runTag } });
+    await prisma.user.deleteMany({ where: { email: { startsWith: `loadtest-${runTag}-` } } });
     await new Promise((resolve) => server.close(resolve));
     httpAgent.destroy();
     await redis.quit();

@@ -9,7 +9,7 @@ test.describe('BookTickets Cinema E2E', () => {
     await page.goto('/register');
     await page.getByLabel('Họ tên').fill('E2E Tester');
     await page.getByLabel('Email').fill(email);
-    await page.getByLabel(/Mật khẩu/).fill('Password123!');
+    await page.getByLabel('Mật khẩu (tối thiểu 8 ký tự)', { exact: true }).fill('Password123!');
     await page.getByRole('button', { name: 'Đăng ký' }).click();
 
     await expect(page).toHaveURL('/');
@@ -56,7 +56,7 @@ test.describe('BookTickets Cinema E2E', () => {
       await page.goto('/register');
       await page.getByLabel('Họ tên').fill(`User ${suffix}`);
       await page.getByLabel('Email').fill(`race-${Date.now()}-${suffix}@ticketrush.dev`);
-      await page.getByLabel(/Mật khẩu/).fill('Password123!');
+      await page.getByLabel('Mật khẩu (tối thiểu 8 ký tự)', { exact: true }).fill('Password123!');
       await page.getByRole('button', { name: 'Đăng ký' }).click();
       await expect(page).toHaveURL('/');
     };

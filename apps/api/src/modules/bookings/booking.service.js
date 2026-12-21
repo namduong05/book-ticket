@@ -82,7 +82,7 @@ export function createBookingService({
 
       if (hallSeats.length !== seatIds.length) {
         throw new AppError(
-          'VALIDATION_ERROR',
+          'SEAT_NOT_IN_HALL',
           400,
           'Ghế đã chọn không thuộc phòng chiếu này'
         );
@@ -110,6 +110,13 @@ export function createBookingService({
       let booking;
       try {
         booking = await prisma.$transaction(async (tx) => {
+          const [scheduled] = await tx.$queryRaw`
+            SELECT status FROM "Showtime" WHERE id = ${showtimeId}::uuid FOR SHARE
+          `;
+          if (scheduled?.status !== 'SCHEDULED') {
+            throw new AppError('BOOKING_CLOSED', 409, 'Suất chiếu đã đóng đặt vé');
+          }
+
           // Lazy expiration: expire any overdue PENDING bookings holding these seats
           const overdueBookings = await tx.booking.findMany({
             where: {

@@ -30,7 +30,6 @@ export function ShowtimeButton({ slot }) {
       <button
         type="button"
         disabled
-        aria-label={`Suất ${formatTimeVN(startsAt)} — ${fillLabel}`}
         className="min-h-[44px] min-w-[96px] cursor-not-allowed rounded-[12px] border border-[#262C3F] bg-[#131722] px-3 py-2 text-left opacity-50"
       >
         <div className="text-sm font-bold text-[#9AA3B8]">{formatTimeVN(startsAt)}</div>

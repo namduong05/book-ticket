@@ -57,6 +57,14 @@ export function createExpiryQueue({ connection = createBullRedisConnection() } =
     /**
      * Close queue and its Redis connection.
      */
+    async scheduleMovieViewsSync() {
+      await queue.upsertJobScheduler(
+        'sync-movie-views',
+        { every: 10 * 60_000 },
+        { name: 'sync-movie-views', data: {} }
+      );
+    },
+
     async close() {
       await queue.close();
       await connection.quit();
