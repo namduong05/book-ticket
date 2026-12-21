@@ -4,6 +4,17 @@ import { AppError } from '../../lib/errors.js';
 import { movieCacheVersion } from './movie-cache.js';
 import { seatPrice } from '../bookings/pricing.js';
 
+// The catalog includes both local genre labels and localized names imported from TMDB.
+const tmdbGenreNames = new Map([
+  ['Hành động', 'Phim Hành Động'],
+  ['Tâm lý', 'Phim Chính Kịch'],
+  ['Hài', 'Phim Hài'],
+  ['Kinh dị', 'Phim Kinh Dị'],
+  ['Gia đình', 'Phim Gia Đình'],
+  ['Viễn tưởng', 'Phim Khoa Học Viễn Tưởng'],
+  ['Trinh thám', 'Phim Bí Ẩn'],
+]);
+
 /**
  * Get YYYY-MM-DD string in APP_TIMEZONE (default Asia/Ho_Chi_Minh).
  * @param {Date} [now]
@@ -180,7 +191,7 @@ export function createCatalogService({ prisma, redis }) {
     },
 
     async listMovies({ status, genre, q, sort = 'newest', city, cursor, limit = 12 } = {}) {
-      const cacheKey = `cache:movies:list:v2:${await movieCacheVersion(redis)}:${JSON.stringify({ status, genre, q, sort, city, cursor, limit })}`;
+      const cacheKey = `cache:movies:list:v3:${await movieCacheVersion(redis)}:${JSON.stringify({ status, genre, q, sort, city, cursor, limit })}`;
       try {
         const cached = await redis.get(cacheKey);
         if (cached) {
@@ -218,7 +229,8 @@ export function createCatalogService({ prisma, redis }) {
       }
 
       if (genre) {
-        where.genres = { has: genre };
+        const tmdbGenre = tmdbGenreNames.get(genre);
+        where.genres = tmdbGenre ? { hasSome: [genre, tmdbGenre] } : { has: genre };
       }
 
       if (q && q.trim().length > 0) {

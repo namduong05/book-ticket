@@ -45,6 +45,21 @@ describe('Catalog API (C02)', () => {
     expect(endedRes.status).toBe(200);
     expect(endedRes.body.movie.title).toBe('Ký Ức Biển Xanh');
 
+    await prisma.movie.update({
+      where: { slug: 'biet-doi-sao-hoa' },
+      data: { genres: ['Phim Hành Động', 'Phim Khoa Học Viễn Tưởng'] },
+    });
+    const actionRes = await request(app).get('/api/movies').query({
+      status: 'now_showing',
+      sort: 'popular',
+      genre: 'Hành động',
+    });
+    expect(actionRes.status).toBe(200);
+    expect(actionRes.body.items.map(({ slug }) => slug).sort()).toEqual([
+      'biet-doi-sao-hoa',
+      'duong-dua-gio',
+    ]);
+
     const genreRes = await request(app).get('/api/movies?genre=IMAX');
     expect(genreRes.status).toBe(200);
     expect(genreRes.body.items).toHaveLength(0);
