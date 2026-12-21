@@ -1,5 +1,50 @@
 import { expect, test } from '@playwright/test';
 
+async function openBookableShowtime(page, seatsNeeded) {
+  await page.goto('/movies?status=now_showing');
+  const movieLinks = page.locator('main a[href^="/movies/"]');
+  await expect(movieLinks.first()).toBeVisible();
+  const moviePaths = await movieLinks.evaluateAll((links) =>
+    [...new Set(links.map((link) => link.getAttribute('href')))]
+  );
+  const { city, days } = await page.evaluate(() => {
+    const timeZone = 'Asia/Ho_Chi_Minh';
+    const dateFormat = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+    const labelFormat = new Intl.DateTimeFormat('vi-VN', {
+      timeZone, weekday: 'short', day: '2-digit', month: '2-digit',
+    });
+    const now = Date.now();
+    return {
+      city: globalThis.localStorage.getItem('booktickets_city') || 'ho-chi-minh',
+      days: Array.from({ length: 7 }, (_, offset) => {
+        const day = new Date(now + offset * 86_400_000);
+        return { date: dateFormat.format(day), label: offset === 0 ? 'Hôm nay' : labelFormat.format(day) };
+      }),
+    };
+  });
+
+  for (const path of moviePaths) {
+    for (const { date, label } of days) {
+      const response = await page.request.get(`/api${path}/showtimes`, { params: { city, date } });
+      expect(response.ok(), `Load showtimes for ${path} on ${date}`).toBe(true);
+      const { showtimes } = await response.json();
+      const slot = showtimes
+        .flatMap(({ groups }) => groups.flatMap(({ times }) => times))
+        .find(({ bookable, availableSeats }) => bookable && availableSeats >= seatsNeeded);
+      if (!slot) continue;
+
+      await movieLinks.and(page.locator(`a[href="${path}"]`)).first().click();
+      await page.getByRole('button', { name: label, exact: true }).click();
+      await page.locator(`a[href="/showtimes/${slot.showtimeId}"]`).click();
+      await expect(page).toHaveURL(`/showtimes/${slot.showtimeId}`);
+      return `/showtimes/${slot.showtimeId}`;
+    }
+  }
+  throw new Error(`No bookable showtime in ${city} with ${seatsNeeded} available seat(s) in the next seven days.`);
+}
+
 test.describe('BookTickets Cinema E2E', () => {
   test('golden path: register, browse movie, pick 2 seats, hold, pay, and view QR ticket', async ({
     page,
@@ -14,14 +59,7 @@ test.describe('BookTickets Cinema E2E', () => {
 
     await expect(page).toHaveURL('/');
 
-    // Go to movies and pick the first now_showing movie
-    await page.goto('/movies?status=now_showing');
-    const firstMovie = page.locator('a[href^="/movies/"]').first();
-    await firstMovie.click();
-
-    // Pick first available showtime
-    const firstSlot = page.locator('a[href^="/showtimes/"]').first();
-    await firstSlot.click();
+    await openBookableShowtime(page, 2);
 
     // Pick 2 available seats
     const availableSeats = page.locator('button[data-status="AVAILABLE"]:not([disabled])');
@@ -63,11 +101,8 @@ test.describe('BookTickets Cinema E2E', () => {
 
     await Promise.all([registerUser(page1, '1'), registerUser(page2, '2')]);
 
-    await page1.goto('/movies?status=now_showing');
-    await page1.locator('a[href^="/movies/"]').first().click();
-    const showtimeHref = await page1.locator('a[href^="/showtimes/"]').first().getAttribute('href');
-
-    await Promise.all([page1.goto(showtimeHref), page2.goto(showtimeHref)]);
+    const showtimeHref = await openBookableShowtime(page1, 1);
+    await page2.goto(showtimeHref);
 
     const seat1 = page1.locator('button[data-status="AVAILABLE"]:not([disabled])').first();
     const seatId = await seat1.getAttribute('data-seat-id');
