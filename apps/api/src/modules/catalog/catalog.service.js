@@ -286,27 +286,9 @@ export function createCatalogService({ prisma, redis }) {
     },
 
     async getFeaturedMovies() {
-      const now = new Date();
-      const todayStr = todayDateStrVN(now);
-      const todayUtc = new Date(`${todayStr}T00:00:00.000Z`);
-      const fourteenDaysLater = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-
+      // Every film either has an upcoming screening or belongs to coming_soon.
       const movies = await prisma.movie.findMany({
-        where: {
-          isFeatured: true,
-          OR: [
-            { releaseDate: { gt: todayUtc } },
-            {
-              releaseDate: { lte: todayUtc },
-              showtimes: {
-                some: {
-                  status: 'SCHEDULED',
-                  startsAt: { gte: now, lte: fourteenDaysLater },
-                },
-              },
-            },
-          ],
-        },
+        where: { isFeatured: true },
         orderBy: [{ featuredOrder: 'asc' }, { releaseDate: 'desc' }],
         take: 5,
         select: {

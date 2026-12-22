@@ -748,9 +748,9 @@ Mô hình dữ liệu rạp phim và các ràng buộc nằm tại mục 6.1 c�
 - Kết quả làm tròn xuống bội số 1000. `Booking.totalAmount = Σ BookingSeat.price`.
 
 ### 5.2 Trạng thái phim (tính khi đọc, không lưu cột)
-- **Đang chiếu (`now_showing`)**: `releaseDate <= hôm nay (Asia/Ho_Chi_Minh)` **và** có ít nhất 1 suất `SCHEDULED` với `startsAt >= bây giờ` trong 14 ngày tới.
-- **Sắp chiếu (`coming_soon`)**: `releaseDate > hôm nay`.
-- Phim không thuộc hai nhóm trên (đã hết suất) chỉ xem được trang chi tiết, không lên danh sách.
+- **Đang chiếu (`now_showing`)** là phim có ít nhất một suất `SCHEDULED` với `startsAt >= bây giờ`. Nếu lọc theo `city`, suất đó phải thuộc một rạp trong thành phố được chọn.
+- **Sắp chiếu (`coming_soon`)** là phim không có suất `SCHEDULED` với `startsAt >= bây giờ` tại bất kỳ thành phố nào. Phim chưa từng có suất, phim đã hết suất và phim chỉ còn suất bị hủy đều thuộc nhóm này.
+- `releaseDate` vẫn dùng để hiển thị và sắp xếp. Phân loại dựa trên lịch chiếu thực tế.
 - **Nổi bật**: `isFeatured = true`, sắp theo `featuredOrder`, tối đa 5 phim, chỉ lấy phim đang chiếu hoặc sắp chiếu.
 
 ### 5.3 Đặt vé (bổ sung cho `SPEC.md` mục 6.5)
@@ -810,6 +810,7 @@ Biến môi trường thêm: `BOOKING_CLOSE_MINUTES=15`, `MAX_SEATS_PER_BOOKING=
 | GET | `/api/showtimes/:id/seats` | - | `[{id,label,row,number,type,price,status}]` (logic MGET như T04) |
 | POST | `/api/bookings` | Bearer | `{showtimeId, seatIds[]}` |
 | GET | `/api/bookings` | Bearer | Thêm `?scope=upcoming\|past` và trường `reviewable` |
+| DELETE | `/api/admin/movies/:id` | Bearer, ADMIN | Xóa phim theo điều kiện C13, trả 204 khi thành công |
 
 Mã lỗi thêm: `BOOKING_CLOSED 409`, `SEAT_NOT_IN_HALL 400`, `NOT_ELIGIBLE_TO_REVIEW 403`, `ALREADY_REVIEWED 409`.
 
@@ -942,14 +943,14 @@ CHỌN GHẾ                                    │ ReviewCard · "Đã xem tạ
 
 ### C01 — Schema rạp phim + seed (thay T02) [MUST]
 - **Mục tiêu:** CSDL đúng mục 4, có ràng buộc chống chồng suất và chống bán trùng theo suất, có dữ liệu mẫu phong phú.
-- **Việc cần làm:** hoàn thiện schema và SQL thô mục 4; `scripts/generate-posters.js` sinh SVG poster/backdrop cho phim và ảnh rạp vào `apps/web/public/seed/`; `seed.js` **idempotent** (upsert theo `slug`/khoá tự nhiên): 2 thành phố (Hà Nội, TP.HCM), 4 rạp (mỗi thành phố 2), mỗi rạp 2-4 phòng (kết hợp 2D/3D/IMAX/4DX; sơ đồ 8-12 hàng x 10-16 cột, 2 hàng cuối là VIP, hàng cuối có ghế đôi), **12 phim hư cấu** (6 đang chiếu, 4 sắp chiếu, 2 đã hết suất; 3 phim `isFeatured`), thể loại và độ tuổi đa dạng; **suất chiếu** sinh theo ngày hiện tại: từ 3 ngày trước đến 7 ngày sau, mỗi phòng 4-6 suất/ngày không chồng giờ (giờ từ 09:00 đến 23:00, nghỉ 20 phút giữa suất); 5 user mẫu (1 `ADMIN`); các booking `CONFIRMED` quá khứ + ~30 review tiếng Việt đa dạng điểm (để trang review không trống và "Đã xem tại" hoạt động); lệnh `seed --refresh-showtimes` sinh lại suất theo ngày hôm nay. Hàm thuần `seatPrice()` (mục 5.1).
+- **Việc cần làm:** hoàn thiện schema và SQL thô mục 4; `scripts/generate-posters.js` sinh SVG poster/backdrop cho phim và ảnh rạp vào `apps/web/public/seed/`; `seed.js` **idempotent** (upsert theo `slug`/khoá tự nhiên): 2 thành phố (Hà Nội, TP.HCM), 4 rạp (mỗi thành phố 2), mỗi rạp 2-4 phòng (kết hợp 2D/3D/IMAX/4DX; sơ đồ 8-12 hàng x 10-16 cột, 2 hàng cuối là VIP, hàng cuối có ghế đôi), **12 phim hư cấu** (6 có suất sắp tới, 4 chưa có suất, 2 đã hết suất; 3 phim `isFeatured`), thể loại và độ tuổi đa dạng; **suất chiếu** sinh theo ngày hiện tại: từ 3 ngày trước đến 7 ngày sau, mỗi phòng 4-6 suất/ngày không chồng giờ (giờ từ 09:00 đến 23:00, nghỉ 20 phút giữa suất); 5 user mẫu (1 `ADMIN`); các booking `CONFIRMED` quá khứ + ~30 review tiếng Việt đa dạng điểm (để trang review không trống và "Đã xem tại" hoạt động); lệnh `seed --refresh-showtimes` sinh lại suất theo ngày hôm nay. Hàm thuần `seatPrice()` (mục 5.1).
 - **Acceptance:** `npm run db:migrate && npm run db:seed` chạy được 2 lần liên tiếp không lỗi/nhân đôi; `npm run db:seed -- --refresh-showtimes` hoạt động.
 - **Test bắt buộc:** hai suất chồng giờ cùng phòng → lỗi exclusion; hai suất liền kề (kết thúc đúng lúc suất sau bắt đầu) và cùng giờ khác phòng → được phép; suất `CANCELLED` không chặn suất mới cùng giờ; hai `BookingSeat` active cùng `(showtimeId, seatId)` → lỗi unique; **cùng `seatId` ở hai `showtimeId` khác nhau → được phép**; `rating = 0` và `6` bị `CHECK` chặn; `seatPrice()` đúng cho 3 loại ghế và làm tròn; seed idempotent; mọi phòng có số ghế = `rowCount x colCount` (trừ ghế đôi nếu chiếm 2 cột, ghi rõ quy ước).
 - **Commit:** `feat(db): add cinema domain schema, overlap exclusion constraint and rich seed data`
 
 ### C02 — Catalog API (thay T04) [MUST]
 - **Việc cần làm:** các endpoint đọc ở mục 7: cities, cinemas (list/detail), movies (list/featured/detail), `movies/:slug/showtimes`, `showtimes/:id`, `showtimes/:id/seats`. Trạng thái ghế: SOLD từ DB, HELD bằng **một** `MGET` các key `hold:{showtimeId}:*`. Lọc `status` theo mục 5.2; tìm kiếm `q` không dấu bằng `immutable_unaccent(lower(title)) ILIKE` + `pg_trgm`; sắp xếp `popular|rating|newest`; cursor pagination ổn định. Cache-aside Redis 60 giây cho danh sách phim (key gồm tham số), huỷ cache khi seed refresh.
-- **Test bắt buộc:** phim `now_showing` đúng điều kiện (có suất tương lai, đã phát hành) và `coming_soon` đúng; phim hết suất không nằm trong hai danh sách nhưng `GET /movies/:slug` vẫn 200; lọc theo `genre` và `city` đúng; tìm `than chet` ra phim "Thần Chết..."; tìm `q` rỗng/ký tự đặc biệt không gây lỗi SQL; `showtimes?date=` **ranh giới múi giờ** (suất 23:30 giờ VN thuộc đúng ngày VN, suất 00:10 thuộc ngày hôm sau) ; nhóm đúng theo rạp → (format, audio) → giờ, sắp xếp tăng dần; suất đã qua giờ đóng bán có `bookable:false`; `availableSeats` đúng và **số truy vấn DB không phụ thuộc số suất/rạp (không N+1)**; ghế có key hold → `HELD`, đã mua → `SOLD`; giá ghế trong `/seats` khớp `seatPrice()`; slug/suất không tồn tại → 404 đúng định dạng; phân trang không trùng/sót.
+- **Test bắt buộc:** `now_showing` có suất hợp lệ theo phạm vi thành phố; `coming_soon` không có suất hợp lệ ở bất kỳ thành phố nào, kể cả phim đã hết suất; `GET /movies/:slug` vẫn trả 200 cho phim đã hết suất; lọc theo `genre` và `city` đúng; tìm `than chet` ra phim "Thần Chết..."; tìm `q` rỗng/ký tự đặc biệt không gây lỗi SQL; `showtimes?date=` **ranh giới múi giờ** (suất 23:30 giờ VN thuộc đúng ngày VN, suất 00:10 thuộc ngày hôm sau) ; nhóm đúng theo rạp → (format, audio) → giờ, sắp xếp tăng dần; suất đã qua giờ đóng bán có `bookable:false`; `availableSeats` đúng và **số truy vấn DB không phụ thuộc số suất/rạp (không N+1)**; ghế có key hold → `HELD`, đã mua → `SOLD`; giá ghế trong `/seats` khớp `seatPrice()`; slug/suất không tồn tại → 404 đúng định dạng; phân trang không trùng/sót.
 - **Commit:** `feat(api): add movie, cinema and showtime catalog endpoints with accent-insensitive search`
 
 ### Bổ sung bắt buộc khi làm T05-T10 (xem 10.9)
@@ -1015,8 +1016,9 @@ CHỌN GHẾ                                    │ ReviewCard · "Đã xem tạ
 - **Commit:** `test(e2e): add playwright golden path, review flow, seat contention and accessibility checks`
 
 ### C13 — Admin tối giản [NICE]
-- **Việc cần làm:** role `ADMIN`, middleware `requireRole`, API tạo/sửa phim, tạo suất chiếu (bắt lỗi exclusion → `409 SHOWTIME_OVERLAP`, thông báo thân thiện), huỷ suất (suất đã có booking `CONFIRMED` thì chặn hoặc yêu cầu xác nhận), ẩn review; giao diện `/admin` đơn giản (bảng + form).
-- **Test bắt buộc:** user thường gọi API admin → 403; tạo suất chồng giờ → 409; huỷ suất có vé → bị chặn đúng quy ước đã chọn (ghi NOTES); ẩn review làm số liệu công khai cập nhật đúng.
+- **Việc cần làm:** role `ADMIN`, middleware `requireRole`, API tạo/sửa/xóa phim, tạo suất chiếu (bắt lỗi exclusion → `409 SHOWTIME_OVERLAP`, thông báo thân thiện), huỷ suất (suất đã có booking `CONFIRMED` thì chặn hoặc yêu cầu xác nhận), ẩn review; giao diện `/admin` đơn giản (bảng + form).
+- **Xóa phim:** admin xác nhận xóa trong danh mục phim. API trả `409 MOVIE_HAS_SHOWTIMES` nếu còn suất `SCHEDULED` có `startsAt >= bây giờ`, hoặc `409 MOVIE_HAS_BOOKINGS` nếu bất kỳ suất nào của phim có lịch sử đặt vé, kể cả vé đã hủy hoặc hết hạn. Phim không còn suất sắp tới và không có lịch sử đặt vé được xóa cùng dữ liệu phụ thuộc. Phim không tồn tại trả `404 NOT_FOUND`. Sau khi tạo/hủy suất hoặc xóa phim, làm mới bộ đệm danh sách phim.
+- **Test bắt buộc:** user thường gọi API admin → 403; xóa phim không còn suất và không có lịch sử đặt vé → 204; còn suất hoặc có lịch sử đặt vé → 409; tạo suất chồng giờ → 409; huỷ suất có vé → bị chặn đúng quy ước đã chọn (ghi NOTES); ẩn review làm số liệu công khai cập nhật đúng.
 - **Commit:** `feat(admin): add minimal admin api and ui for movies, showtimes and review moderation`
 
 ### 10.9 Bổ sung khi làm task cũ

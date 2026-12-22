@@ -38,6 +38,9 @@ describe('Hardening & OpenAPI docs', () => {
     expect(specRes.status).toBe(200);
     expect(specRes.body.openapi).toBe('3.0.3');
     expect(specRes.body.paths['/api/bookings']).toBeDefined();
+    const deleteMovie = specRes.body.paths['/api/admin/movies/{id}'].delete;
+    expect(deleteMovie.security).toEqual([{ bearerAuth: [] }]);
+    expect(deleteMovie.responses[409].description).toContain('MOVIE_HAS_BOOKINGS');
   });
 
   it('rate limits POST /api/bookings after 20 requests per minute with Retry-After', async () => {

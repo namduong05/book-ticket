@@ -83,9 +83,13 @@ describe('Movie views, trending & featured (C04)', () => {
   });
 
   it('returns up to 5 featured movies ordered by featuredOrder', async () => {
+    await prisma.movie.update({
+      where: { slug: 'ky-uc-bien-xanh' },
+      data: { isFeatured: true, featuredOrder: 0 },
+    });
     const res = await request(app).get('/api/movies/featured');
     expect(res.status).toBe(200);
-    expect(res.body.movies.length).toBeGreaterThan(0);
+    expect(res.body.movies[0]?.slug).toBe('ky-uc-bien-xanh');
     expect(res.body.movies.length).toBeLessThanOrEqual(5);
   });
 

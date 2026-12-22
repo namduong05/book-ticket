@@ -7,7 +7,28 @@ const openApiSpec = {
     version: '0.1.0',
     description: 'Concurrency-safe ticket booking API (Redis Lua hold + Postgres partial unique index).',
   },
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+    },
+  },
   paths: {
+    '/api/admin/movies/{id}': {
+      delete: {
+        summary: 'Delete a movie without upcoming screenings or booking history',
+        description: 'Requires the ADMIN role.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          204: { description: 'Movie deleted' },
+          400: { description: 'Invalid movie ID' },
+          401: { description: 'Missing or invalid access token' },
+          403: { description: 'Admin role required' },
+          404: { description: 'NOT_FOUND — Movie does not exist' },
+          409: { description: 'MOVIE_HAS_SHOWTIMES or MOVIE_HAS_BOOKINGS' },
+        },
+      },
+    },
     '/health': {
       get: { summary: 'Health check (Postgres + Redis)', responses: { 200: { description: 'OK' }, 503: { description: 'Degraded' } } },
     },
