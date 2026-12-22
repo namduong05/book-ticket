@@ -182,6 +182,22 @@ describe('Cinema schema, constraints, pricing and seed (C01)', () => {
     ).rejects.toThrow(/review_rating_range/);
   });
 
+  it('refreshes demo schedules while retaining every booking and its screening', async () => {
+    await seed(prisma);
+    const previous = await prisma.showtime.findMany({ select: { id: true } });
+    const bookings = await prisma.booking.findMany({ select: { id: true, showtimeId: true } });
+    expect(bookings.length).toBeGreaterThan(0);
+
+    await seed(prisma, { refreshShowtimes: true });
+
+    const current = await prisma.showtime.findMany({ select: { id: true } });
+    const priorIds = new Set(previous.map(({ id }) => id));
+    const currentIds = new Set(current.map(({ id }) => id));
+    expect(current.some(({ id }) => !priorIds.has(id))).toBe(true);
+    expect(bookings.every(({ showtimeId }) => currentIds.has(showtimeId))).toBe(true);
+    expect(await prisma.booking.count()).toBe(bookings.length);
+  });
+
   it('seeds rich cinema data idempotently with expected hall seat counts', async () => {
     await seed(prisma);
     await seed(prisma);

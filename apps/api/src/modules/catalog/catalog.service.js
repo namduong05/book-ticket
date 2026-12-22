@@ -286,7 +286,7 @@ export function createCatalogService({ prisma, redis }) {
     },
 
     async getFeaturedMovies() {
-      // Every film either has an upcoming screening or belongs to coming_soon.
+      const bookingCutoff = new Date(Date.now() + env.BOOKING_CLOSE_MINUTES * 60_000);
       const movies = await prisma.movie.findMany({
         where: { isFeatured: true },
         orderBy: [{ featuredOrder: 'asc' }, { releaseDate: 'desc' }],
@@ -306,12 +306,20 @@ export function createCatalogService({ prisma, redis }) {
           trailerUrl: true,
           ratingSum: true,
           ratingCount: true,
+          showtimes: {
+            where: { status: 'SCHEDULED', startsAt: { gt: bookingCutoff } },
+            take: 1,
+            select: { id: true },
+          },
         },
       });
 
-      return movies.map((m) => ({
-        ...m,
-        ratingAvg: m.ratingCount > 0 ? Number((m.ratingSum / m.ratingCount).toFixed(1)) : 0,
+      return movies.map(({ showtimes, ...movie }) => ({
+        ...movie,
+        hasBookableShowtime: showtimes.length > 0,
+        ratingAvg: movie.ratingCount > 0
+          ? Number((movie.ratingSum / movie.ratingCount).toFixed(1))
+          : 0,
       }));
     },
 

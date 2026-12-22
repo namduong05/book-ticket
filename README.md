@@ -16,6 +16,8 @@ Sau khi khởi động, mở trình duyệt tại:
 - API Health: `http://localhost:3002/health`
 - Swagger UI: `http://localhost:3002/docs`
 
+Profile full trên cơ sở dữ liệu mới chỉ chạy migration. Dùng `SEED_ON_START=true` khi muốn thêm dữ liệu demo vào môi trường mới.
+
 ### Chạy phát triển (Local Dev)
 
 ```bash
@@ -29,6 +31,24 @@ npm run dev:api      # Terminal 1
 npm run dev:worker   # Terminal 2
 npm run dev:web      # Terminal 3
 ```
+
+### Tạo tài khoản quản trị
+
+Sau khi chạy migration, đặt `ADMIN_EMAIL`, `ADMIN_NAME` và `ADMIN_PASSWORD` trong môi trường shell hoặc trong tệp `.env` local đã được Git bỏ qua. Dùng email mới và mật khẩu riêng dài ít nhất 8 ký tự. Sau đó chạy:
+
+```bash
+npm run db:admin:create
+```
+
+Với profile Docker full, truyền ba biến từ môi trường shell vào container đang chạy:
+
+```bash
+docker compose --profile full exec -e ADMIN_EMAIL -e ADMIN_NAME -e ADMIN_PASSWORD api node apps/api/prisma/create-admin.js
+```
+
+Đăng nhập bằng tài khoản vừa tạo để vào `/admin`. Script chỉ tạo tài khoản mới. Sau khi tạo xong, bỏ biến mật khẩu khỏi môi trường hoặc tệp cấu hình local.
+
+Để làm mới lịch phim demo, chạy `npm run db:seed -- --refresh-showtimes`. Lệnh giữ các suất có booking, các suất đã hủy và lịch ngoài nhóm phim/phòng mẫu. Các suất mẫu mới bỏ qua khung giờ đã có lịch.
 
 ## Kết quả Load Test (Số liệu thật)
 

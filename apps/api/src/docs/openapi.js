@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+const movieSlug = { name: 'slug', in: 'path', required: true, schema: { type: 'string' } };
+
 const openApiSpec = {
   openapi: '3.0.3',
   info: {
@@ -46,6 +48,74 @@ const openApiSpec = {
     },
     '/api/auth/me': {
       get: { summary: 'Get current user profile', responses: { 200: { description: 'OK' } } },
+    },
+    '/api/movies': {
+      get: {
+        summary: 'Browse the movie catalog',
+        parameters: [
+          { name: 'status', in: 'query', schema: { type: 'string', enum: ['now_showing', 'coming_soon'] } },
+          { name: 'sort', in: 'query', schema: { type: 'string', enum: ['popular', 'rating', 'newest'] } },
+          ...['city', 'genre', 'q', 'cursor'].map((name) => ({
+            name, in: 'query', schema: { type: 'string' },
+          })),
+          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 50 } },
+        ],
+        responses: { 200: { description: 'Movie page and next cursor' } },
+      },
+    },
+    '/api/movies/featured': {
+      get: { summary: 'List featured movies', responses: { 200: { description: 'Featured movies' } } },
+    },
+    '/api/movies/trending': {
+      get: { summary: 'List trending movies', responses: { 200: { description: 'Trending movies' } } },
+    },
+    '/api/movies/{slug}': {
+      parameters: [movieSlug],
+      get: { summary: 'Get movie details', responses: { 200: { description: 'Movie details' }, 404: { description: 'Movie not found' } } },
+    },
+    '/api/movies/{slug}/showtimes': {
+      parameters: [movieSlug],
+      get: {
+        summary: 'List showtimes by cinema',
+        parameters: [
+          { name: 'date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'city', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Showtimes for the selected local date' }, 404: { description: 'Movie not found' } },
+      },
+    },
+    '/api/movies/{slug}/reviews': {
+      parameters: [movieSlug],
+      get: { summary: 'List public movie reviews and rating summary', responses: { 200: { description: 'Review page' } } },
+      post: {
+        summary: 'Review a completed screening',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: {
+            type: 'object',
+            required: ['rating', 'content'],
+            properties: {
+              rating: { type: 'integer', minimum: 1, maximum: 5 },
+              title: { type: 'string' },
+              content: { type: 'string' },
+            },
+          } } },
+        },
+        responses: {
+          201: { description: 'Review created' },
+          403: { description: 'No eligible booking' },
+          409: { description: 'Movie already reviewed' },
+        },
+      },
+    },
+    '/api/movies/{slug}/reviews/eligibility': {
+      parameters: [movieSlug],
+      get: {
+        summary: 'Check whether the signed-in viewer can review a movie',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Review eligibility' }, 401: { description: 'Authentication required' } },
+      },
     },
     '/api/showtimes/{id}': {
       get: { summary: 'Get showtime detail', responses: { 200: { description: 'OK' }, 404: { description: 'Not Found' } } },

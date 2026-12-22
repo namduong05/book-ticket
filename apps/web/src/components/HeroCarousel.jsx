@@ -83,7 +83,7 @@ export function HeroCarousel({ movies = [], isLoading = false, error = null, onR
             <Link to={`/movies/${current.slug}`}>
               <Button>
                 <Ticket className="h-4 w-4" aria-hidden="true" />
-                Đặt vé ngay
+                {current.hasBookableShowtime ? 'Đặt vé ngay' : 'Xem chi tiết'}
               </Button>
             </Link>
             {current.trailerUrl && (

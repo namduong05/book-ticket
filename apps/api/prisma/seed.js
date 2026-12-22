@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { seatPrice } from '../src/modules/bookings/pricing.js';
 
 const DEMO_USERS = [
@@ -417,6 +417,16 @@ function buildSeatsForHall(hallId, rowCount, colCount) {
 async function generateShowtimesForHalls(prisma, halls, nowShowingMovies) {
   const basePrices = { TWO_D: 85000, THREE_D: 110000, IMAX: 150000, FOUR_DX: 160000 };
   const audios = ['Phụ đề Việt', 'Lồng tiếng', 'Gốc'];
+  const occupied = await prisma.showtime.findMany({
+    where: {
+      hallId: { in: halls.map(({ id }) => id) },
+      status: 'SCHEDULED',
+      startsAt: { lt: daysFromToday(9) },
+      endsAt: { gt: daysFromToday(-3) },
+    },
+    select: { hallId: true, startsAt: true, endsAt: true },
+  });
+  const newShowtimes = [];
 
   for (let hIdx = 0; hIdx < halls.length; hIdx += 1) {
     const hall = halls[hIdx];
@@ -435,20 +445,22 @@ async function generateShowtimesForHalls(prisma, halls, nowShowingMovies) {
         // 20 minutes turnaround between showtimes
         cursorMs = endsAt.getTime() + 20 * 60 * 1000;
 
-        await prisma.showtime.create({
-          data: {
-            movieId: movie.id,
-            hallId: hall.id,
-            startsAt,
-            endsAt,
-            audio: audios[(hIdx + s) % audios.length],
-            basePrice,
-            status: 'SCHEDULED',
-          },
+        const overlaps = occupied.some((slot) =>
+          slot.hallId === hall.id && startsAt < slot.endsAt && endsAt > slot.startsAt);
+        if (overlaps) continue;
+        newShowtimes.push({
+          movieId: movie.id,
+          hallId: hall.id,
+          startsAt,
+          endsAt,
+          audio: audios[(hIdx + s) % audios.length],
+          basePrice,
+          status: 'SCHEDULED',
         });
       }
     }
   }
+  await prisma.showtime.createMany({ data: newShowtimes });
 }
 
 /**
@@ -515,13 +527,25 @@ export async function seed(prisma, { refreshShowtimes = false } = {}) {
   const nowShowingMovies = movies.filter((m) => m.group === 'now_showing');
 
   if (refreshShowtimes) {
-    await prisma.showtime.deleteMany({
-      where: { bookings: { none: {} } },
+    await prisma.$transaction(async (tx) => {
+      const scope = {
+        hallId: { in: halls.map(({ id }) => id) },
+        movieId: { in: nowShowingMovies.map(({ id }) => id) },
+        status: 'SCHEDULED',
+      };
+      const candidates = await tx.showtime.findMany({ where: scope, select: { id: true } });
+      if (candidates.length) {
+        const ids = candidates.map(({ id }) => Prisma.sql`${id}::uuid`);
+        await tx.$queryRaw`
+          SELECT id FROM "Showtime" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE
+        `;
+        await tx.showtime.deleteMany({
+          where: { ...scope, id: { in: candidates.map(({ id }) => id) }, bookings: { none: {} } },
+        });
+      }
+      await generateShowtimesForHalls(tx, halls, nowShowingMovies);
     });
-  }
-
-  const existingShowtimes = await prisma.showtime.count();
-  if (existingShowtimes === 0) {
+  } else if (await prisma.showtime.count() === 0) {
     await generateShowtimesForHalls(prisma, halls, nowShowingMovies);
   }
 
