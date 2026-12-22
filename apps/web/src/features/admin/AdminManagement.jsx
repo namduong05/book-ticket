@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button, Modal } from '../../components/ui/index.js';
 import { apiFetch } from '../../lib/api.js';
 
@@ -140,26 +141,40 @@ export function AdminReviews({ userId }) {
   if (list.isPending) return <p role="status">Đang tải đánh giá…</p>;
   if (list.isError) return <Button onClick={() => list.refetch()}>Thử tải đánh giá lại</Button>;
 
-  const reviews = list.data.pages.flatMap((page) => page.reviews);
+  const reviewsByMovie = new Map();
+  for (const { reviews } of list.data.pages) {
+    for (const review of reviews) {
+      const { movie } = review;
+      if (!reviewsByMovie.has(movie.id)) reviewsByMovie.set(movie.id, { movie, reviews: [] });
+      reviewsByMovie.get(movie.id).reviews.push(review);
+    }
+  }
   return (
     <section className="space-y-3">
-      {reviews.length === 0 && <p>Chưa có đánh giá.</p>}
+      {reviewsByMovie.size === 0 && <p>Chưa có đánh giá.</p>}
       {changeVisibility.isError && <p role="alert">{changeVisibility.error.message}</p>}
-      {reviews.map((review) => (
-        <article key={review.id} className="space-y-2 rounded-xl border border-outline p-4">
-          <h2 className="font-semibold">
-            {review.movie.title} · {review.rating}/5
+      {[...reviewsByMovie.values()].map(({ movie, reviews }) => (
+        <section key={movie.id} className="space-y-3 rounded-xl border border-outline bg-panel p-4">
+          <h2 className="break-words font-semibold">
+            <Link to={`/movies/${movie.slug}`} className="hover:underline">{movie.title}</Link>
           </h2>
-          <p className="break-words">{review.content}</p>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={changeVisibility.isPending}
-            onClick={() => changeVisibility.mutate(review)}
-          >
-            {review.isHidden ? 'Hiện đánh giá' : 'Ẩn đánh giá'}
-          </Button>
-        </article>
+          <ul className="divide-y divide-outline">
+            {reviews.map((review) => (
+              <li key={review.id} className="space-y-2 py-3">
+                <p className="font-medium text-gold-ink">{review.rating}/5 sao</p>
+                <p className="break-words">{review.content}</p>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={changeVisibility.isPending}
+                  onClick={() => changeVisibility.mutate(review)}
+                >
+                  {review.isHidden ? 'Hiện đánh giá' : 'Ẩn đánh giá'}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
       {list.hasNextPage && (
         <Button loading={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>

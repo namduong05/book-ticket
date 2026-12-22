@@ -271,7 +271,7 @@ export function createAdminRouter({ prisma, redis }) {
             rating: true,
             content: true,
             isHidden: true,
-            movie: { select: { title: true } },
+            movie: { select: { id: true, title: true, slug: true } },
           },
         });
         res.json({

@@ -193,11 +193,11 @@ export function AdminPage() {
               ) : (
                 <ul className="max-h-[32rem] divide-y divide-outline overflow-auto">
                   {movies.map((movie) => (
-                    <li key={movie.id} className="flex flex-wrap justify-between gap-3 py-3">
-                      <Link to={`/movies/${movie.slug}`} className="hover:underline">
+                    <li key={movie.id} className="grid grid-cols-[minmax(0,1fr)_3rem_auto] items-center gap-2 py-3 pr-2 sm:grid-cols-[minmax(0,1fr)_6rem_7rem] sm:gap-3">
+                      <Link to={`/movies/${movie.slug}`} className="break-words hover:underline">
                         {movie.title}
                       </Link>
-                      <span className="text-sm text-subtle">{movie.ageRating}</span>
+                      <span className="text-center text-sm text-subtle">{movie.ageRating}</span>
                       <AdminMovieEditor movie={movie} onSaved={refreshDashboard} />
                     </li>
                   ))}

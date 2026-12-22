@@ -35,6 +35,11 @@
   --color-chart-line: #087768;
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-gold-ink) var(--color-raised);
+}
+
 body {
   font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   background-color: var(--color-canvas);
