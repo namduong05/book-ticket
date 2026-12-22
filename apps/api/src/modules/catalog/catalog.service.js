@@ -191,7 +191,7 @@ export function createCatalogService({ prisma, redis }) {
     },
 
     async listMovies({ status, genre, q, sort = 'newest', city, cursor, limit = 12 } = {}) {
-      const cacheKey = `cache:movies:list:v3:${await movieCacheVersion(redis)}:${JSON.stringify({ status, genre, q, sort, city, cursor, limit })}`;
+      const cacheKey = `cache:movies:list:v4:${await movieCacheVersion(redis)}:${JSON.stringify({ status, genre, q, sort, city, cursor, limit })}`;
       try {
         const cached = await redis.get(cacheKey);
         if (cached) {
@@ -202,23 +202,18 @@ export function createCatalogService({ prisma, redis }) {
       }
 
       const now = new Date();
-      const todayStr = todayDateStrVN(now);
-      const todayUtc = new Date(`${todayStr}T00:00:00.000Z`);
-      const fourteenDaysLater = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-
+      const upcoming = { status: 'SCHEDULED', startsAt: { gte: now } };
       const where = {};
 
       if (status === 'now_showing') {
-        where.releaseDate = { lte: todayUtc };
         where.showtimes = {
           some: {
-            status: 'SCHEDULED',
-            startsAt: { gte: now, lte: fourteenDaysLater },
+            ...upcoming,
             ...(city ? { hall: { cinema: { city: { slug: city } } } } : {}),
           },
         };
       } else if (status === 'coming_soon') {
-        where.releaseDate = { gt: todayUtc };
+        where.showtimes = { none: upcoming };
       } else if (city) {
         where.showtimes = {
           some: {

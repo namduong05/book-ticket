@@ -38,9 +38,10 @@ describe('Catalog API (C02)', () => {
 
     const soonRes = await request(app).get('/api/movies?status=coming_soon');
     expect(soonRes.status).toBe(200);
-    expect(soonRes.body.items).toHaveLength(4);
+    expect(soonRes.body.items).toHaveLength(6);
+    expect(soonRes.body.items.map(({ slug }) => slug)).toContain('ky-uc-bien-xanh');
 
-    // Ended movie is not in now_showing/coming_soon, but GET /api/movies/:slug returns 200
+    // A movie without upcoming showtimes is still available by slug.
     const endedRes = await request(app).get('/api/movies/ky-uc-bien-xanh');
     expect(endedRes.status).toBe(200);
     expect(endedRes.body.movie.title).toBe('Ký Ức Biển Xanh');

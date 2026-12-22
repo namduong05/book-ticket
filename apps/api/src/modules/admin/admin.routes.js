@@ -256,6 +256,36 @@ export function createAdminRouter({ prisma, redis }) {
     }
   );
 
+  router.delete('/movies/:id', validate({ params: idParamsSchema }), async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      await prisma.$transaction(async (tx) => {
+        const [movie] = await tx.$queryRaw`
+          SELECT id FROM "Movie" WHERE id = ${id}::uuid FOR UPDATE
+        `;
+        if (!movie) throw new AppError('NOT_FOUND', 404, 'Không tìm thấy phim');
+        await tx.$queryRaw`
+          SELECT id FROM "Showtime" WHERE "movieId" = ${id}::uuid ORDER BY id FOR UPDATE
+        `;
+        const upcoming = await tx.showtime.count({
+          where: { movieId: id, status: 'SCHEDULED', startsAt: { gte: new Date() } },
+        });
+        if (upcoming) {
+          throw new AppError('MOVIE_HAS_SHOWTIMES', 409, 'Phim vẫn còn lịch chiếu sắp tới');
+        }
+        const bookings = await tx.booking.count({ where: { showtime: { movieId: id } } });
+        if (bookings) {
+          throw new AppError('MOVIE_HAS_BOOKINGS', 409, 'Phim có lịch sử đặt vé nên không thể xóa');
+        }
+        await tx.movie.delete({ where: { id } });
+      });
+      await invalidateMovieCache(redis);
+      return res.status(204).send();
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.get(
     '/reviews',
     validate({ query: z.object({ cursor: z.string().uuid().optional() }) }),
@@ -321,6 +351,7 @@ export function createAdminRouter({ prisma, redis }) {
           status: 'SCHEDULED',
         },
       });
+      await invalidateMovieCache(redis);
       return res.status(201).json({ showtime });
     } catch (err) {
       const msg = String(err?.message || '');
@@ -360,6 +391,7 @@ export function createAdminRouter({ prisma, redis }) {
 
           return tx.showtime.update({ where: { id: showtime.id }, data: { status: 'CANCELLED' } });
         });
+        await invalidateMovieCache(redis);
         return res.status(200).json({ showtime });
       } catch (err) {
         return next(err);

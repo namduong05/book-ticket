@@ -6,8 +6,13 @@ import { apiFetch } from '../../lib/api.js';
 
 const inputStyle = 'mt-1 block w-full rounded-lg bg-raised p-2';
 
-export function AdminMovieEditor({ movie, onSaved }) {
+export function AdminMovieEditor({ movie, onSaved, onDeleted }) {
   const [draft, setDraft] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => apiFetch(`/api/admin/movies/${movie.id}`, { method: 'DELETE' }),
+    onSuccess: onDeleted,
+  });
   const save = useMutation({
     mutationFn: () =>
       apiFetch(`/api/admin/movies/${movie.id}`, {
@@ -27,6 +32,8 @@ export function AdminMovieEditor({ movie, onSaved }) {
         variant="secondary"
         onClick={() => {
           save.reset();
+          remove.reset();
+          setConfirmDelete(false);
           const { title, synopsis, ageRating, posterUrl } = movie;
           setDraft({ title, synopsis, ageRating, posterUrl });
         }}
@@ -34,44 +41,62 @@ export function AdminMovieEditor({ movie, onSaved }) {
         Sửa phim
       </Button>
       {draft && (
-        <Modal open title="Sửa thông tin phim" onClose={() => !save.isPending && setDraft(null)}>
-          <form
-            className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              save.mutate();
-            }}
-          >
-            {Object.entries({ title: 'Tên phim', synopsis: 'Mô tả', posterUrl: 'Ảnh poster' }).map(
-              ([key, label]) => (
-                <label key={key} className="block">
-                  {label}
-                  <input
-                    required
-                    className={inputStyle}
-                    value={draft[key]}
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                  />
-                </label>
-              )
-            )}
-            <label className="block">
-              Phân loại độ tuổi
-              <select
-                className={inputStyle}
-                value={draft.ageRating}
-                onChange={(e) => setDraft({ ...draft, ageRating: e.target.value })}
-              >
-                {['P', 'K', 'T13', 'T16', 'T18'].map((rating) => (
-                  <option key={rating}>{rating}</option>
-                ))}
-              </select>
-            </label>
-            {save.isError && <p role="alert">{save.error.message}</p>}
-            <Button type="submit" loading={save.isPending}>
-              Lưu
-            </Button>
-          </form>
+        <Modal open title="Sửa thông tin phim" onClose={() => !save.isPending && !remove.isPending && setDraft(null)}>
+          {confirmDelete ? (
+            <div className="space-y-3">
+              <p>Xóa phim “{movie.title}” khỏi danh mục?</p>
+              {remove.isError && <p role="alert">{remove.error.message}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" disabled={remove.isPending} onClick={() => setConfirmDelete(false)}>
+                  Quay lại
+                </Button>
+                <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate()}>
+                  Xác nhận xóa
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <form
+              className="space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                save.mutate();
+              }}
+            >
+              {Object.entries({ title: 'Tên phim', synopsis: 'Mô tả', posterUrl: 'Ảnh poster' }).map(
+                ([key, label]) => (
+                  <label key={key} className="block">
+                    {label}
+                    <input
+                      required
+                      className={inputStyle}
+                      value={draft[key]}
+                      onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                    />
+                  </label>
+                )
+              )}
+              <label className="block">
+                Phân loại độ tuổi
+                <select
+                  className={inputStyle}
+                  value={draft.ageRating}
+                  onChange={(e) => setDraft({ ...draft, ageRating: e.target.value })}
+                >
+                  {['P', 'K', 'T13', 'T16', 'T18'].map((rating) => (
+                    <option key={rating}>{rating}</option>
+                  ))}
+                </select>
+              </label>
+              {save.isError && <p role="alert">{save.error.message}</p>}
+              <Button type="submit" loading={save.isPending}>
+                Lưu
+              </Button>
+              <Button type="button" variant="danger" disabled={save.isPending} onClick={() => setConfirmDelete(true)}>
+                Xóa phim
+              </Button>
+            </form>
+          )}
         </Modal>
       )}
     </>

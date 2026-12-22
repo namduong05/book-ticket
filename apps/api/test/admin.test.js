@@ -25,6 +25,29 @@ describe('Admin API (C13)', () => {
     await seed(prisma);
   });
 
+  it('deletes films without upcoming screenings and preserves booking history', async () => {
+    const admin = await prisma.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
+    const remove = (id) => request(app).delete(`/api/admin/movies/${id}`)
+      .set('Authorization', `Bearer ${signToken(admin)}`);
+    const future = await prisma.movie.findFirstOrThrow({
+      where: { showtimes: { some: { startsAt: { gt: new Date() } } } },
+    });
+    expect((await remove(future.id)).body.error.code).toBe('MOVIE_HAS_SHOWTIMES');
+
+    const past = await prisma.movie.findFirstOrThrow({
+      where: { showtimes: { some: { bookings: { some: {} } } } },
+    });
+    await prisma.showtime.updateMany({
+      where: { movieId: past.id, startsAt: { gte: new Date() } },
+      data: { status: 'CANCELLED' },
+    });
+    expect((await remove(past.id)).body.error.code).toBe('MOVIE_HAS_BOOKINGS');
+
+    const unscheduled = await prisma.movie.findFirstOrThrow({ where: { showtimes: { none: {} } } });
+    expect((await remove(unscheduled.id)).status).toBe(204);
+    expect(await prisma.movie.findUnique({ where: { id: unscheduled.id } })).toBeNull();
+  });
+
   it('searches TMDB, previews its rating and saves edited movie info without duplicates', async () => {
     const admin = await prisma.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
     const mockFetch = vi.fn(async (url) => {

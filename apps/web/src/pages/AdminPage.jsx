@@ -115,7 +115,7 @@ export function AdminPage() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink lg:grid lg:grid-cols-[230px_1fr]">
-      <aside className="border-b border-outline bg-panel p-5 lg:border-r lg:border-b-0">
+      <aside className="border-b border-outline bg-panel p-5 lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:overflow-y-auto lg:border-r lg:border-b-0">
         <Link to="/" className="text-xl font-bold">
           Book<span className="text-gold-ink">Tickets</span>
         </Link>
@@ -198,7 +198,14 @@ export function AdminPage() {
                         {movie.title}
                       </Link>
                       <span className="text-center text-sm text-subtle">{movie.ageRating}</span>
-                      <AdminMovieEditor movie={movie} onSaved={refreshDashboard} />
+                      <AdminMovieEditor
+                        movie={movie}
+                        onSaved={refreshDashboard}
+                        onDeleted={async () => {
+                          if (movieId === movie.id) setMovieId('');
+                          await refreshDashboard();
+                        }}
+                      />
                     </li>
                   ))}
                 </ul>
